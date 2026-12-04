@@ -255,10 +255,22 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         inLettura = true
         aggiornaVista()
         corrente.impostaVelocita(velocita)
-        corrente.leggi(indice, frasi[indice].testo, frasi.getOrNull(indice + 1)?.testo)
+        corrente.leggi(
+            indice,
+            testoParlato(frasi[indice]),
+            frasi.getOrNull(indice + 1)?.let { testoParlato(it) }
+        )
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         aggiornaPulsantiLettura()
     }
+
+    /**
+     * Testo consegnato alla voce: capi riga e tabulazioni diventano spazi, perché
+     * altrimenti la sintesi ci mette una pausa. Un carattere per un carattere, così
+     * le posizioni restano quelle del testo mostrato e l'evidenza resta allineata.
+     */
+    private fun testoParlato(frase: Frase): String =
+        frase.testo.replace('\n', ' ').replace('\t', ' ')
 
     private fun fermaLettura() {
         motore?.ferma()
@@ -479,24 +491,46 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
     }
 
     /**
-     * Frasi: taglia su punteggiatura forte, su fine riga e su tabulazione, così anche
-     * le celle di una tabella diventano frasi a sé.
+     * Frasi: si stacca solo dove un lettore si fermerebbe, cioè sul punto (e sui suoi
+     * parenti: esclamativo, interrogativo, puntini) seguito da spazio o da fine testo,
+     * e in corrispondenza di una riga vuota, che chiude un paragrafo.
+     *
+     * Non si stacca sui ritorni a capo interni, sulle tabulazioni, sul punto e virgola
+     * né sui due punti: erano loro a spezzettare la lettura, perché nei PDF le righe
+     * vanno a capo in mezzo alle frasi.
      */
     private fun dividiInFrasi(testo: String): List<Frase> {
         val risultato = ArrayList<Frase>()
         var inizio = 0
         var i = 0
         while (i < testo.length) {
-            val c = testo[i]
-            val chiude = when (c) {
-                '\n', '\t' -> true
-                '.', '!', '?', ';', '…' ->
-                    i + 1 >= testo.length || testo[i + 1].isWhitespace()
-                else -> false
+            val carattere = testo[i]
+            var chiude = false
+            var fineFrase = i + 1
+            var ripresa = i + 1
+
+            if (carattere == '.' || carattere == '!' || carattere == '?' || carattere == '\u2026') {
+                if (i + 1 >= testo.length || testo[i + 1].isWhitespace()) {
+                    chiude = true
+                }
+            } else if (carattere == '\n') {
+                // Conta quante righe consecutive: due o più significano paragrafo chiuso.
+                var j = i
+                var righe = 0
+                while (j < testo.length && testo[j].isWhitespace()) {
+                    if (testo[j] == '\n') righe++
+                    j++
+                }
+                if (righe >= 2) {
+                    chiude = true
+                    fineFrase = i
+                    ripresa = j
+                }
             }
+
             if (chiude) {
-                aggiungiFrase(risultato, testo, inizio, i + 1)
-                var prossimo = i + 1
+                aggiungiFrase(risultato, testo, inizio, fineFrase)
+                var prossimo = ripresa
                 while (prossimo < testo.length && testo[prossimo].isWhitespace()) prossimo++
                 inizio = prossimo
                 i = prossimo
@@ -528,7 +562,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         while (p < fine) {
             var q = (p + FRASE_MASSIMA).coerceAtMost(fine)
             if (q < fine) {
-                val taglio = testo.lastIndexOfAny(charArrayOf(',', ':', ' '), q - 1)
+                val taglio = testo.lastIndexOf(' ', q - 1)
                 if (taglio > p + 100) q = taglio + 1
             }
             destinazione.add(Frase(testo.substring(p, q), p))
@@ -605,7 +639,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         private val COLORE_PAROLA = 0xFFFFD54F.toInt()
         private val COLORE_LETTE = 0xFFFFEB3B.toInt()
         private const val SEZIONE_MASSIMA = 30000
-        private const val FRASE_MASSIMA = 1200
+        private const val FRASE_MASSIMA = 2500
         private const val VELOCITA_MINIMA = 0.1f
         private const val VELOCITA_MASSIMA = 2.7f
     }

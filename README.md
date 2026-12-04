@@ -24,6 +24,11 @@ schermata iniziale) si apre la lettura karaoke:
   in pausa, 1,0x è la velocità normale);
 - i tasti **‹** e **›** si spostano di una frase alla volta: a voce attiva la lettura
   riparte da quella frase, a voce ferma cambia solo la frase evidenziata;
+- la lettura si ferma **solo sul punto** (e su esclamativo, interrogativo e puntini
+  di sospensione) oppure alla fine di un paragrafo, cioè su una riga vuota. I ritorni
+  a capo interni alla frase, le tabulazioni, il punto e virgola e i due punti non
+  interrompono: nei PDF le righe vanno a capo in mezzo alle frasi, e fermarsi lì
+  spezzettava la lettura. I capi riga interni vengono letti come spazi;
 - l'unità di lettura è la frase, quindi la voce passa da sola alla successiva fino alla
   fine del testo; dal menù si salta anche di sezione.
 
@@ -38,6 +43,9 @@ spariscono, per avere la schermata blu a tinta unita su tutto il display.
 
 Dalla schermata iniziale si può anche aprire un file direttamente in Karaoke Plus, con
 l'omonimo pulsante.
+
+Una frase sola può quindi coprire più righe, e una tabella intera, che non contiene punti,
+viene letta come un unico blocco senza pause.
 
 Il testo dei PDF viene estratto con PdfBox; nei PDF che sono scansioni fotografiche non
 c'è testo da estrarre e il karaoke lo segnala.
