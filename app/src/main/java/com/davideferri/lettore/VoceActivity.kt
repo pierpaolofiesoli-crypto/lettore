@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CompoundButton
@@ -25,11 +26,13 @@ class VoceActivity : AppCompatActivity() {
 
     private lateinit var interruttore: SwitchCompat
     private lateinit var campoChiave: EditText
+    private lateinit var campoId: EditText
     private lateinit var elencoVoci: Spinner
     private lateinit var stato: TextView
     private lateinit var pulsanteCarica: Button
 
     private var voci: List<ElevenLabs.Voce> = emptyList()
+    private var ignoraSelezione = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,15 +46,33 @@ class VoceActivity : AppCompatActivity() {
 
         interruttore = findViewById(R.id.interruttoreEleven)
         campoChiave = findViewById(R.id.campoChiave)
+        campoId = findViewById(R.id.campoId)
         elencoVoci = findViewById(R.id.elencoVoci)
         stato = findViewById(R.id.stato)
         pulsanteCarica = findViewById(R.id.pulsanteCarica)
 
         campoChiave.setText(impostazioni.chiave)
+        campoId.setText(impostazioni.voceId)
         interruttore.isChecked = impostazioni.usaElevenLabs
         aggiornaAbilitazioni(interruttore.isChecked)
         interruttore.setOnCheckedChangeListener { _: CompoundButton, attivo: Boolean ->
             aggiornaAbilitazioni(attivo)
+        }
+
+        // Scegliendo dall'elenco, l'ID corrispondente finisce nel campo: così il campo
+        // resta l'unica fonte di verità e si vede sempre quale voce verrà salvata.
+        elencoVoci.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                genitore: AdapterView<*>?,
+                vista: View?,
+                posizione: Int,
+                identificativo: Long
+            ) {
+                if (ignoraSelezione) return
+                voci.getOrNull(posizione)?.let { campoId.setText(it.id) }
+            }
+
+            override fun onNothingSelected(genitore: AdapterView<*>?) = Unit
         }
 
         if (impostazioni.nomeVoce.isNotBlank()) {
@@ -64,6 +85,7 @@ class VoceActivity : AppCompatActivity() {
 
     private fun aggiornaAbilitazioni(attivo: Boolean) {
         campoChiave.isEnabled = attivo
+        campoId.isEnabled = attivo
         pulsanteCarica.isEnabled = attivo
         elencoVoci.isEnabled = attivo && voci.isNotEmpty()
     }
@@ -106,8 +128,12 @@ class VoceActivity : AppCompatActivity() {
         elencoVoci.adapter = adattatore
         elencoVoci.isEnabled = true
         elencoVoci.visibility = View.VISIBLE
-        val precedente = trovate.indexOfFirst { it.id == impostazioni.voceId }
-        if (precedente >= 0) elencoVoci.setSelection(precedente)
+        val precedente = trovate.indexOfFirst { it.id == campoId.text.toString().trim() }
+        if (precedente >= 0) {
+            ignoraSelezione = true
+            elencoVoci.setSelection(precedente)
+            principale.post { ignoraSelezione = false }
+        }
         stato.text = getString(R.string.voci_caricate, trovate.size)
     }
 
@@ -120,17 +146,17 @@ class VoceActivity : AppCompatActivity() {
             return
         }
 
-        val posizione = elencoVoci.selectedItemPosition
-        val scelta = voci.getOrNull(posizione)
-        if (attivo && scelta == null && impostazioni.voceId.isBlank()) {
+        val identificativo = campoId.text.toString().trim()
+        if (attivo && identificativo.isEmpty()) {
             Toast.makeText(this, R.string.manca_voce, Toast.LENGTH_LONG).show()
             return
         }
 
         impostazioni.chiave = chiave
-        if (scelta != null) {
-            impostazioni.voceId = scelta.id
-            impostazioni.nomeVoce = scelta.nome
+        if (identificativo.isNotEmpty()) {
+            impostazioni.voceId = identificativo
+            impostazioni.nomeVoce = voci.firstOrNull { it.id == identificativo }?.nome
+                ?: getString(R.string.voce_personalizzata)
         }
         impostazioni.usaElevenLabs = attivo
 

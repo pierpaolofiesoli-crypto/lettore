@@ -96,7 +96,8 @@ Dal menù, "Scegli la voce":
 - **ElevenLabs**: una voce del proprio account, molto più naturale. Serve la propria
   chiave API, che si incolla nell'app e resta solo sul telefono, mai nel codice né nel
   repository. Il pulsante "Carica le voci del mio account" verifica la chiave ed elenca
-  le voci disponibili.
+  le voci disponibili. Chi ha l'ID di una voce può incollarlo nel campo "ID della voce":
+  viene usato così com'è, utile per una voce condivisa che non compare nella libreria.
 
 Con ElevenLabs si usa l'endpoint `with-timestamps`, che insieme all'audio restituisce il
 tempo di inizio di ogni carattere: è così che l'evidenza resta sincronizzata anche con

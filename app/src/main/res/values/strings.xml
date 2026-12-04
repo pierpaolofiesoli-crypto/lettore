@@ -40,10 +40,13 @@
     <string name="voci_caricate">%1$d voci trovate: scegline una</string>
     <string name="voce_scelta">Voce in uso: %1$s</string>
     <string name="nessuna_voce">Nessuna voce trovata su questo account</string>
+    <string name="id_voce">ID della voce</string>
+    <string name="nota_id_voce">Se conosci l\'ID di una voce puoi incollarlo qui e viene usato così com’è, senza caricare l\'elenco: serve per una voce condivisa che non è nella tua libreria. Scegliendo dall\'elenco, il campo si compila da sé.</string>
+    <string name="voce_personalizzata">voce impostata per ID</string>
     <string name="salva">Salva</string>
     <string name="salvato">Impostazioni salvate</string>
     <string name="manca_chiave">Inserisci la chiave API</string>
-    <string name="manca_voce">Carica le voci e scegline una</string>
+    <string name="manca_voce">Scegli una voce dall\'elenco o incolla un ID voce</string>
     <string name="nota_costi">Con ElevenLabs ogni frase viene sintetizzata via internet e consuma credito del tuo account, in proporzione ai caratteri letti: un libro intero costa molto più di qualche pagina. La frase successiva viene scaricata mentre ascolti, per non avere pause. Se il credito finisce o manca la rete, l\'app lo segnala e puoi tornare alla voce di sistema con l\'interruttore qui sopra.</string>
 
     <string name="velocita_titolo">Velocità della voce</string>
