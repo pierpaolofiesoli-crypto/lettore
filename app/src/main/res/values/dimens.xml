@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Barra del titolo più alta del minimo: i pulsanti scendono e restano comodi da toccare. -->
+    <dimen name="altezza_barra">68dp</dimen>
+</resources>

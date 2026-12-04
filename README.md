@@ -29,11 +29,15 @@ schermata iniziale) si apre la lettura karaoke:
 
 ### Karaoke Plus
 
-Dal menù, "Karaoke Plus (schermata blu)" passa a una schermata blu a tutto schermo che
+Il pulsante blu **Karaoke Plus · schermata blu**, in fondo alla schermata karaoke, passa a una schermata blu a tutto schermo che
 mostra **una frase per volta**, grande e centrata, con le parole già pronunciate in giallo.
 Finita la frase passa da sola alla successiva, alla velocità impostata. In basso restano
 ‹ e ›, Leggi/Pausa, la velocità e Esci; anche il tasto indietro del telefono torna alla
-modalità normale. Lo schermo resta acceso mentre la voce legge.
+modalità normale. Lo schermo resta acceso mentre la voce legge e le barre di sistema
+spariscono, per avere la schermata blu a tinta unita su tutto il display.
+
+Dalla schermata iniziale si può anche aprire un file direttamente in Karaoke Plus, con
+l'omonimo pulsante.
 
 Il testo dei PDF viene estratto con PdfBox; nei PDF che sono scansioni fotografiche non
 c'è testo da estrarre e il karaoke lo segnala.

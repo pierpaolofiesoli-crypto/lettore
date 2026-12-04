@@ -64,6 +64,8 @@ class KaraokeActivity : AppCompatActivity() {
     private lateinit var etichettaPlus: TextView
     private lateinit var pulsanteLetturaPlus: Button
     private lateinit var pulsanteVelocitaPlus: Button
+    private lateinit var pulsantePrecedentePlus: Button
+    private lateinit var pulsanteSuccessivoPlus: Button
 
     private var voce: TextToSpeech? = null
     private var vocePronta = false
@@ -91,6 +93,7 @@ class KaraokeActivity : AppCompatActivity() {
         barra.setNavigationOnClickListener { finish() }
 
         vistaNormale = findViewById(R.id.vistaNormale)
+        scostaDalleBarre(vistaNormale)
         corpo = findViewById(R.id.corpo)
         scorrimento = findViewById(R.id.scorrimento)
         etichettaPosizione = findViewById(R.id.etichettaPosizione)
@@ -104,6 +107,8 @@ class KaraokeActivity : AppCompatActivity() {
         etichettaPlus = findViewById(R.id.etichettaPlus)
         pulsanteLetturaPlus = findViewById(R.id.pulsanteLetturaPlus)
         pulsanteVelocitaPlus = findViewById(R.id.pulsanteVelocitaPlus)
+        pulsantePrecedentePlus = findViewById(R.id.pulsantePrecedentePlus)
+        pulsanteSuccessivoPlus = findViewById(R.id.pulsanteSuccessivoPlus)
 
         pulsanteLettura.setOnClickListener { alternaLettura() }
         pulsanteLetturaPlus.setOnClickListener { alternaLettura() }
@@ -111,11 +116,10 @@ class KaraokeActivity : AppCompatActivity() {
         pulsanteVelocitaPlus.setOnClickListener { chiediVelocita() }
         pulsantePrecedente.setOnClickListener { vaiAllaFrase(fraseCorrente - 1) }
         pulsanteSuccessivo.setOnClickListener { vaiAllaFrase(fraseCorrente + 1) }
-        findViewById<Button>(R.id.pulsantePrecedentePlus)
-            .setOnClickListener { vaiAllaFrase(fraseCorrente - 1) }
-        findViewById<Button>(R.id.pulsanteSuccessivoPlus)
-            .setOnClickListener { vaiAllaFrase(fraseCorrente + 1) }
+        pulsantePrecedentePlus.setOnClickListener { vaiAllaFrase(fraseCorrente - 1) }
+        pulsanteSuccessivoPlus.setOnClickListener { vaiAllaFrase(fraseCorrente + 1) }
         findViewById<Button>(R.id.pulsanteEsciPlus).setOnClickListener { chiudiPlus() }
+        findViewById<Button>(R.id.pulsantePlus).setOnClickListener { apriPlus() }
 
         aggiornaVelocita()
 
@@ -155,7 +159,11 @@ class KaraokeActivity : AppCompatActivity() {
                         sezioni = pezzi
                         frasi = enunciati
                         fraseCorrente = 0
-                        aggiornaVista()
+                        if (intent?.getBooleanExtra(EXTRA_PLUS, false) == true) {
+                            apriPlus()
+                        } else {
+                            aggiornaVista()
+                        }
                     }
                 }
             } catch (_: Exception) {
@@ -282,6 +290,7 @@ class KaraokeActivity : AppCompatActivity() {
         vistaPlus.visibility = View.VISIBLE
         vistaNormale.visibility = View.INVISIBLE
         supportActionBar?.hide()
+        barreDiSistema(window, false)
         aggiornaVista()
     }
 
@@ -290,6 +299,7 @@ class KaraokeActivity : AppCompatActivity() {
         vistaPlus.visibility = View.GONE
         vistaNormale.visibility = View.VISIBLE
         supportActionBar?.show()
+        barreDiSistema(window, true)
         aggiornaVista()
     }
 
@@ -316,8 +326,12 @@ class KaraokeActivity : AppCompatActivity() {
             )
         }
         aggiornaPulsantiLettura()
-        pulsantePrecedente.isEnabled = fraseCorrente > 0
-        pulsanteSuccessivo.isEnabled = fraseCorrente < frasi.size - 1
+        val haPrecedente = fraseCorrente > 0
+        val haSuccessiva = fraseCorrente < frasi.size - 1
+        pulsantePrecedente.isEnabled = haPrecedente
+        pulsanteSuccessivo.isEnabled = haSuccessiva
+        pulsantePrecedentePlus.isEnabled = haPrecedente
+        pulsanteSuccessivoPlus.isEnabled = haSuccessiva
     }
 
     private fun mostraSezioneDi(posizione: Int) {
@@ -568,6 +582,7 @@ class KaraokeActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TIPO = "tipo"
+        const val EXTRA_PLUS = "plus"
         const val TIPO_PDF = "pdf"
         const val TIPO_EPUB = "epub"
 

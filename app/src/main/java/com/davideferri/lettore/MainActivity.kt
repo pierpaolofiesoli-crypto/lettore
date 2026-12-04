@@ -19,19 +19,39 @@ class MainActivity : AppCompatActivity() {
     /** Vero quando il file scelto deve aprirsi direttamente in karaoke. */
     private var versoKaraoke = false
 
+    /** Vero quando il karaoke deve partire subito nella schermata blu. */
+    private var versoPlus = false
+
     private val selettore =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) apri(uri) else versoKaraoke = false
+            if (uri != null) {
+                apri(uri)
+            } else {
+                versoKaraoke = false
+                versoPlus = false
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        scostaDalleBarre(findViewById(R.id.radice))
         setSupportActionBar(findViewById<Toolbar>(R.id.toolbar))
 
         findViewById<Button>(R.id.openButton).setOnClickListener {
             versoKaraoke = false
+            versoPlus = false
+            selettore.launch(TIPI_MIME)
+        }
+        findViewById<Button>(R.id.openKaraokeButton).setOnClickListener {
+            versoKaraoke = true
+            versoPlus = false
+            selettore.launch(TIPI_MIME)
+        }
+        findViewById<Button>(R.id.openPlusButton).setOnClickListener {
+            versoKaraoke = true
+            versoPlus = true
             selettore.launch(TIPI_MIME)
         }
 
@@ -49,6 +69,13 @@ class MainActivity : AppCompatActivity() {
         return when (item.itemId) {
             R.id.azione_apri_karaoke -> {
                 versoKaraoke = true
+                versoPlus = false
+                selettore.launch(TIPI_MIME)
+                true
+            }
+            R.id.azione_apri_plus -> {
+                versoKaraoke = true
+                versoPlus = true
                 selettore.launch(TIPI_MIME)
                 true
             }
@@ -75,15 +102,17 @@ class MainActivity : AppCompatActivity() {
         }
 
         val karaoke = versoKaraoke
+        val plus = versoPlus
         versoKaraoke = false
+        versoPlus = false
 
         when (riconosci(uri)) {
             Formato.PDF ->
-                if (karaoke) lanciaKaraoke(uri, KaraokeActivity.TIPO_PDF)
+                if (karaoke) lanciaKaraoke(uri, KaraokeActivity.TIPO_PDF, plus)
                 else lancia(PdfActivity::class.java, uri)
 
             Formato.EPUB ->
-                if (karaoke) lanciaKaraoke(uri, KaraokeActivity.TIPO_EPUB)
+                if (karaoke) lanciaKaraoke(uri, KaraokeActivity.TIPO_EPUB, plus)
                 else lancia(EpubActivity::class.java, uri)
 
             Formato.SCONOSCIUTO ->
@@ -98,10 +127,11 @@ class MainActivity : AppCompatActivity() {
         startActivity(intento)
     }
 
-    private fun lanciaKaraoke(uri: Uri, tipo: String) {
+    private fun lanciaKaraoke(uri: Uri, tipo: String, plus: Boolean = false) {
         val intento = Intent(this, KaraokeActivity::class.java)
         intento.data = uri
         intento.putExtra(KaraokeActivity.EXTRA_TIPO, tipo)
+        intento.putExtra(KaraokeActivity.EXTRA_PLUS, plus)
         intento.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         startActivity(intento)
     }

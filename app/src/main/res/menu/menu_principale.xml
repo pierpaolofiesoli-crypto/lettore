@@ -8,6 +8,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/azione_apri_plus"
+        android:title="@string/apri_in_karaoke_plus"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/azione_informazioni"
         android:title="@string/informazioni"
         app:showAsAction="never" />

@@ -16,9 +16,15 @@
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?android:attr/actionBarSize"
+            android:layout_height="@dimen/altezza_barra"
             android:background="@android:color/white"
+            android:minHeight="@dimen/altezza_barra"
             android:title="@string/karaoke" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#E0E0E0" />
 
         <TextView
             android:id="@+id/etichettaPosizione"
@@ -91,6 +97,18 @@
                 android:text="@string/freccia_avanti"
                 android:textSize="22sp" />
         </LinearLayout>
+
+        <Button
+            android:id="@+id/pulsantePlus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="10dp"
+            android:backgroundTint="@color/karaoke_blu"
+            android:minHeight="54dp"
+            android:text="@string/pulsante_karaoke_plus"
+            android:textColor="@android:color/white" />
     </LinearLayout>
 
     <!-- Karaoke Plus: schermata blu, una frase per volta -->

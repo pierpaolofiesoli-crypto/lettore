@@ -38,6 +38,8 @@
     <string name="sezione_precedente_menu">Sezione precedente</string>
     <string name="sezione_successiva_menu">Sezione successiva</string>
     <string name="karaoke_plus">Karaoke Plus (schermata blu)</string>
+    <string name="pulsante_karaoke_plus">Karaoke Plus · schermata blu</string>
+    <string name="apri_in_karaoke_plus">Apri un file in Karaoke Plus</string>
     <string name="leggi_breve">Leggi</string>
     <string name="pausa_breve">Pausa</string>
     <string name="esci">Esci</string>

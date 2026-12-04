@@ -42,6 +42,8 @@ class PdfActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pdf)
 
+        scostaDalleBarre(findViewById(R.id.radice))
+
         val barra: Toolbar = findViewById(R.id.toolbar)
         setSupportActionBar(barra)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
