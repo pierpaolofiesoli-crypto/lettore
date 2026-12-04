@@ -32,7 +32,16 @@ jobs:
       - name: Compila l'APK di debug
         run: |
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          for n in 1 2 3; do
+            echo "=== tentativo $n ==="
+            if ./gradlew assembleDebug --no-daemon --stacktrace; then
+              exit 0
+            fi
+            echo "tentativo $n fallito; attendo 60 secondi"
+            sleep 60
+          done
+          echo "compilazione fallita dopo 3 tentativi"
+          exit 1
 
       - name: Pubblica l'APK
         uses: actions/upload-artifact@v4
