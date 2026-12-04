@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# Evita che due build sovrapposte scrivano sul ramo apk in ordine sbagliato.
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
