@@ -40,6 +40,9 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
 
     private class Frase(val testo: String, val inizio: Int)
 
+    /** Pezzo di testo consegnato alla voce in un solo colpo: più frasi di fila. */
+    private class Brano(val inizio: Int, val primaFrase: Int, val ultimaFrase: Int)
+
     private class Sezione(val testo: String, val inizio: Int)
 
     private val esecutore = Executors.newSingleThreadExecutor()
@@ -76,6 +79,10 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
     private var frasi: List<Frase> = emptyList()
     private var contenuto: Spannable = SpannableString("")
     private var testoPlus: Spannable = SpannableString("")
+
+    private val braniInCorso = LinkedHashMap<Int, Brano>()
+    private var prossimoIdBrano = 0
+    private var prossimaFraseDaAccodare = 0
 
     private var fraseCorrente = 0
     private var sezioneMostrata = -1
@@ -211,16 +218,28 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
     // ------------------------------------------------------- avanzamento voce
 
     override fun parolaCorrente(identificativo: Int, da: Int, a: Int) {
-        if (identificativo != fraseCorrente || frasi.isEmpty()) return
-        evidenziaParola(da, a)
+        val brano = braniInCorso[identificativo] ?: return
+        if (frasi.isEmpty()) return
+        val globaleDa = brano.inizio + da
+        val globaleA = brano.inizio + a
+        val indice = indiceFrasePer(globaleDa)
+        if (indice != fraseCorrente) {
+            fraseCorrente = indice
+            aggiornaVista()
+        }
+        evidenziaGlobale(globaleDa, globaleA)
     }
 
     override fun finita(identificativo: Int) {
-        if (!inLettura || identificativo != fraseCorrente) return
-        if (identificativo + 1 < frasi.size) pronuncia(identificativo + 1) else fermaLettura()
+        if (braniInCorso.remove(identificativo) == null) return
+        if (!inLettura) return
+        // Tiene la coda piena: il brano seguente parte senza attese.
+        val accodato = accodaBrano(false)
+        if (!accodato && braniInCorso.isEmpty()) fermaLettura()
     }
 
     override fun fallita(identificativo: Int, messaggio: String?) {
+        if (!inLettura) return
         fermaLettura()
         val avviso = if (messaggio.isNullOrBlank()) {
             getString(R.string.voce_errore)
@@ -238,42 +257,71 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
             Toast.makeText(this, R.string.voce_assente, Toast.LENGTH_SHORT).show()
             return
         }
-        if (inLettura) fermaLettura() else pronuncia(fraseCorrente)
+        if (inLettura) fermaLettura() else avviaLettura(fraseCorrente)
     }
 
-    private fun pronuncia(indice: Int) {
+    /**
+     * Avvia la lettura dalla frase indicata. La voce riceve brani di più frasi, non
+     * una frase per volta: dentro un brano le uniche pause sono quelle che la sintesi
+     * mette da sé sul punto. I brani successivi vengono accodati subito, così la voce
+     * non si ferma mai in attesa del prossimo.
+     */
+    private fun avviaLettura(daFrase: Int) {
         val corrente = motore ?: return
-        if (indice < 0 || indice >= frasi.size) {
-            fermaLettura()
-            return
-        }
+        if (frasi.isEmpty()) return
         if (velocita < VELOCITA_MINIMA) {
             Toast.makeText(this, R.string.velocita_zero, Toast.LENGTH_SHORT).show()
             return
         }
-        fraseCorrente = indice
+        braniInCorso.clear()
+        prossimaFraseDaAccodare = daFrase.coerceIn(0, frasi.size - 1)
+        fraseCorrente = prossimaFraseDaAccodare
         inLettura = true
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         aggiornaVista()
         corrente.impostaVelocita(velocita)
-        corrente.leggi(
-            indice,
-            testoParlato(frasi[indice]),
-            frasi.getOrNull(indice + 1)?.let { testoParlato(it) }
-        )
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        accodaBrano(true)
+        accodaBrano(false)
+        accodaBrano(false)
         aggiornaPulsantiLettura()
     }
 
     /**
-     * Testo consegnato alla voce: capi riga e tabulazioni diventano spazi, perché
-     * altrimenti la sintesi ci mette una pausa. Un carattere per un carattere, così
-     * le posizioni restano quelle del testo mostrato e l'evidenza resta allineata.
+     * Prepara il brano che inizia dalla prima frase non ancora accodata e lo consegna
+     * alla voce. Il primo brano è più corto, per iniziare a sentire la voce subito.
      */
-    private fun testoParlato(frase: Frase): String =
-        frase.testo.replace('\n', ' ').replace('\t', ' ')
+    private fun accodaBrano(primo: Boolean): Boolean {
+        val corrente = motore ?: return false
+        if (prossimaFraseDaAccodare >= frasi.size) return false
+
+        val limite = if (primo) BRANO_PRIMO else BRANO_MASSIMO
+        val prima = prossimaFraseDaAccodare
+        val inizio = frasi[prima].inizio
+        var ultima = prima
+        while (ultima + 1 < frasi.size) {
+            val seguente = frasi[ultima + 1]
+            if (seguente.inizio + seguente.testo.length - inizio > limite) break
+            ultima++
+        }
+        val fine = frasi[ultima].inizio + frasi[ultima].testo.length
+        if (fine <= inizio) return false
+
+        // Capi riga e tabulazioni diventano spazi: un carattere per un carattere, così
+        // le posizioni restano quelle del testo mostrato e l'evidenza resta allineata.
+        val testo = testoCompleto.substring(inizio, fine)
+            .replace('\n', ' ')
+            .replace('\t', ' ')
+
+        val id = prossimoIdBrano++
+        braniInCorso[id] = Brano(inizio, prima, ultima)
+        prossimaFraseDaAccodare = ultima + 1
+        corrente.leggi(id, testo, primo)
+        return true
+    }
 
     private fun fermaLettura() {
         motore?.ferma()
+        braniInCorso.clear()
         inLettura = false
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         aggiornaPulsantiLettura()
@@ -286,11 +334,28 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         if (frasi.isEmpty()) return
         if (indice < 0 || indice >= frasi.size) return
         if (inLettura) {
-            pronuncia(indice)
+            avviaLettura(indice)
         } else {
             fraseCorrente = indice
             aggiornaVista()
         }
+    }
+
+    /** Indice della frase che contiene una posizione del testo completo. */
+    private fun indiceFrasePer(posizione: Int): Int {
+        var basso = 0
+        var alto = frasi.size - 1
+        var trovato = 0
+        while (basso <= alto) {
+            val mezzo = (basso + alto) / 2
+            if (frasi[mezzo].inizio <= posizione) {
+                trovato = mezzo
+                basso = mezzo + 1
+            } else {
+                alto = mezzo - 1
+            }
+        }
+        return trovato
     }
 
     private fun aggiornaPulsantiLettura() {
@@ -382,18 +447,21 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         }
     }
 
-    private fun evidenziaParola(da: Int, a: Int) {
-        if (a <= da) return
-        val frase = frasi[fraseCorrente]
+    /** Evidenzia la parola in corso, con posizioni riferite al testo completo. */
+    private fun evidenziaGlobale(da: Int, a: Int) {
+        if (a <= da || frasi.isEmpty()) return
         if (plusAttivo) {
-            val fine = a.coerceIn(0, testoPlus.length)
+            val frase = frasi[fraseCorrente]
+            val fine = (a - frase.inizio).coerceIn(0, testoPlus.length)
+            if (fine <= 0) return
             testoPlus.removeSpan(spanLette)
             testoPlus.setSpan(spanLette, 0, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             return
         }
+        if (sezioneMostrata < 0) return
         val base = sezioni[sezioneMostrata].inizio
-        val inizio = (frase.inizio - base + da).coerceIn(0, contenuto.length)
-        val fine = (frase.inizio - base + a).coerceIn(inizio, contenuto.length)
+        val inizio = (da - base).coerceIn(0, contenuto.length)
+        val fine = (a - base).coerceIn(inizio, contenuto.length)
         if (fine <= inizio) return
         contenuto.removeSpan(spanParola)
         contenuto.setSpan(spanParola, inizio, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -449,8 +517,8 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
                 if (velocita < VELOCITA_MINIMA) {
                     fermaLettura()
                 } else if (motore?.velocitaImmediata != true) {
-                    // la sintesi di sistema applica la velocità solo alla frase seguente
-                    pronuncia(fraseCorrente)
+                    // la sintesi di sistema applica la velocità solo al brano seguente
+                    avviaLettura(fraseCorrente)
                 }
             }
         })
@@ -584,8 +652,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
                 true
             }
             R.id.azione_riparti -> {
-                vaiAllaFrase(0)
-                if (!inLettura) pronuncia(0)
+                avviaLettura(0)
                 true
             }
             R.id.azione_velocita -> {
@@ -640,6 +707,10 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         private val COLORE_LETTE = 0xFFFFEB3B.toInt()
         private const val SEZIONE_MASSIMA = 30000
         private const val FRASE_MASSIMA = 2500
+
+        // Primo brano corto per partire subito, poi brani lunghi per non avere stacchi.
+        private const val BRANO_PRIMO = 600
+        private const val BRANO_MASSIMO = 1800
         private const val VELOCITA_MINIMA = 0.1f
         private const val VELOCITA_MASSIMA = 2.7f
     }

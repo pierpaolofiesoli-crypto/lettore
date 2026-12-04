@@ -47,6 +47,15 @@ l'omonimo pulsante.
 Una frase sola può quindi coprire più righe, e una tabella intera, che non contiene punti,
 viene letta come un unico blocco senza pause.
 
+La frase è l'unità del karaoke, non quella della voce. La voce riceve **brani** di più
+frasi di fila (circa 1800 caratteri, il primo più corto per partire subito) e i brani
+seguenti vengono accodati mentre il primo si sente ancora: con la sintesi di sistema
+tramite `QUEUE_ADD`, con ElevenLabs sintetizzando in anticipo e preparando il lettore
+successivo durante la riproduzione. Dentro un brano le uniche pause sono quelle che la
+voce mette da sé sul punto, come farebbe un lettore. L'evidenza continua a seguire la
+singola frase: la posizione della parola dice in quale frase si è, e la schermata blu
+cambia frase da sola a metà brano.
+
 Il testo dei PDF viene estratto con PdfBox; nei PDF che sono scansioni fotografiche non
 c'è testo da estrarre e il karaoke lo segnala.
 
