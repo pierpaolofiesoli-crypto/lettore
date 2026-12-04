@@ -32,7 +32,20 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
 
+      - name: Ripristina la chiave di firma, se configurata
+        env:
+          FIRMA_BASE64: ${{ secrets.FIRMA_BASE64 }}
+        run: |
+          if [ -n "$FIRMA_BASE64" ]; then
+            printf '%s' "$FIRMA_BASE64" | base64 -d > app/firma-lettore.jks
+            echo "chiave di firma stabile ripristinata"
+          else
+            echo "nessuna chiave configurata: certificato di debug temporaneo"
+          fi
+
       - name: Compila l'APK di debug
+        env:
+          FIRMA_PASSWORD: ${{ secrets.FIRMA_PASSWORD }}
         run: |
           chmod +x ./gradlew
           for n in 1 2 3; do

@@ -3,6 +3,15 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Chiave di firma stabile, tenuta fuori dal repository.
+// In locale: esporta FIRMA_PASSWORD e metti il file .jks in app/.
+// Su GitHub: secret FIRMA_BASE64 (il .jks in base64) e secret FIRMA_PASSWORD.
+// Senza chiave la build usa un certificato di debug temporaneo, diverso a ogni
+// compilazione: l'APK si installa solo dopo aver disinstallato il precedente.
+val chiaveFirma = file("firma-lettore.jks")
+val passwordFirma: String? = System.getenv("FIRMA_PASSWORD")
+val firmaDisponibile = chiaveFirma.exists() && !passwordFirma.isNullOrBlank()
+
 android {
     namespace = "com.davideferri.lettore"
     compileSdk = 35
@@ -15,8 +24,27 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (firmaDisponibile) {
+            create("lettore") {
+                storeFile = chiaveFirma
+                storePassword = passwordFirma
+                keyAlias = "lettore"
+                keyPassword = passwordFirma
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (firmaDisponibile) {
+                signingConfig = signingConfigs.getByName("lettore")
+            }
+        }
         release {
+            if (firmaDisponibile) {
+                signingConfig = signingConfigs.getByName("lettore")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
