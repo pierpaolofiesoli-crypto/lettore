@@ -25,6 +25,27 @@
     <string name="leggi_ad_alta_voce">Leggi ad alta voce</string>
     <string name="ferma_lettura">Interrompi la lettura</string>
     <string name="voce_assente">Sintesi vocale non disponibile su questo telefono</string>
+    <string name="voce_titolo">Voce</string>
+    <string name="azione_voce">Scegli la voce</string>
+    <string name="voce_sistema">Voce di sistema</string>
+    <string name="voce_eleven">ElevenLabs · %1$s</string>
+    <string name="voce_eleven_generica">ElevenLabs</string>
+    <string name="voce_errore">La voce non è disponibile</string>
+    <string name="voce_errore_dettaglio">Voce non disponibile: %1$s</string>
+    <string name="voce_spiegazione">Senza impostare nulla l\'app usa la sintesi vocale del telefono: gratuita e senza internet. In alternativa puoi usare una voce del tuo account ElevenLabs, molto più naturale: serve la tua chiave API, che resta solo su questo telefono. La trovi su elevenlabs.io, nel tuo profilo, alla voce API Keys.</string>
+    <string name="usa_eleven">Usa una voce ElevenLabs</string>
+    <string name="chiave_api">Chiave API ElevenLabs</string>
+    <string name="carica_voci">Carica le voci del mio account</string>
+    <string name="caricamento_voci">Caricamento delle voci…</string>
+    <string name="voci_caricate">%1$d voci trovate: scegline una</string>
+    <string name="voce_scelta">Voce in uso: %1$s</string>
+    <string name="nessuna_voce">Nessuna voce trovata su questo account</string>
+    <string name="salva">Salva</string>
+    <string name="salvato">Impostazioni salvate</string>
+    <string name="manca_chiave">Inserisci la chiave API</string>
+    <string name="manca_voce">Carica le voci e scegline una</string>
+    <string name="nota_costi">Con ElevenLabs ogni frase viene sintetizzata via internet e consuma credito del tuo account, in proporzione ai caratteri letti: un libro intero costa molto più di qualche pagina. La frase successiva viene scaricata mentre ascolti, per non avere pause. Se il credito finisce o manca la rete, l\'app lo segnala e puoi tornare alla voce di sistema con l\'interruttore qui sopra.</string>
+
     <string name="velocita_titolo">Velocità della voce</string>
     <string name="velocita_predefinita">1,0x</string>
     <string name="nota_velocita">Da 0,0x a 2,7x. A 0,0x la voce resta in pausa; 1,0x è la velocità normale.</string>

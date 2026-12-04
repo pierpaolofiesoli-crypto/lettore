@@ -79,6 +79,27 @@ Da terminale (serve l'Android SDK installato e `ANDROID_HOME` impostata):
 ```
 L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`.
 
+### Voce: sistema o ElevenLabs
+
+Dal menù, "Scegli la voce":
+
+- **voce di sistema** (predefinita): la sintesi vocale di Android, gratuita e senza
+  internet;
+- **ElevenLabs**: una voce del proprio account, molto più naturale. Serve la propria
+  chiave API, che si incolla nell'app e resta solo sul telefono, mai nel codice né nel
+  repository. Il pulsante "Carica le voci del mio account" verifica la chiave ed elenca
+  le voci disponibili.
+
+Con ElevenLabs si usa l'endpoint `with-timestamps`, che insieme all'audio restituisce il
+tempo di inizio di ogni carattere: è così che l'evidenza resta sincronizzata anche con
+l'audio scaricato. Mentre una frase suona, la successiva viene già richiesta, per non
+sentire la pausa della rete. La velocità si applica in riproduzione (`PlaybackParams`),
+quindi cambia subito anche a frase iniziata.
+
+Ogni frase sintetizzata consuma credito ElevenLabs in proporzione ai caratteri: qualche
+pagina costa poco, un libro intero no. Se il credito finisce o la rete manca, l'app lo
+dice e basta spegnere l'interruttore per tornare alla voce di sistema.
+
 ## Firma dell'APK e aggiornamenti
 
 Android rifiuta di installare un APK sopra un altro se i due sono firmati con certificati
@@ -128,7 +149,12 @@ app/src/main/java/com/davideferri/lettore/
   MainActivity.kt    schermata bianca, menù, selettore file, riconoscimento formato
   PdfActivity.kt     rendering delle pagine PDF in un RecyclerView
   EpubActivity.kt    lettura dei capitoli dell'ePub in WebView
-  KaraokeActivity.kt lettura karaoke: voce, evidenza, velocità, sezioni
+  KaraokeActivity.kt lettura karaoke: frasi, evidenza, velocità, schermata blu
+  MotoreVoce.kt      due voci: sintesi di sistema e ElevenLabs con tempi per carattere
+  ElevenLabs.kt      client delle API ElevenLabs (voci e sintesi con timestamp)
+  VoceActivity.kt    scelta della voce e della chiave API
+  ImpostazioniVoce.kt preferenze della voce, nello spazio privato dell'app
+  Finestra.kt        scostamento dalle barre di sistema e schermo pieno
   EstrattoreTesto.kt testo da PDF ed ePub, tabelle comprese
   ArchivioEpub.kt    estrazione e struttura dell'ePub (container.xml, OPF, spine)
 app/src/main/res/    layout, stringhe (italiano), tema, icona

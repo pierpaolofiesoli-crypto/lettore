@@ -1,10 +1,9 @@
 package com.davideferri.lettore
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.BackgroundColorSpan
@@ -37,7 +36,7 @@ import java.util.concurrent.Executors
  * L'unità di lettura è la frase: ogni frase è un enunciato della sintesi vocale, così
  * spostarsi, ripartire e cambiare velocità funzionano allo stesso modo nelle due modalità.
  */
-class KaraokeActivity : AppCompatActivity() {
+class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
 
     private class Frase(val testo: String, val inizio: Int)
 
@@ -67,8 +66,10 @@ class KaraokeActivity : AppCompatActivity() {
     private lateinit var pulsantePrecedentePlus: Button
     private lateinit var pulsanteSuccessivoPlus: Button
 
-    private var voce: TextToSpeech? = null
-    private var vocePronta = false
+    private val impostazioni by lazy { ImpostazioniVoce(this) }
+    private var motore: MotoreVoce? = null
+    private var firmaMotore = ""
+
 
     private var testoCompleto = ""
     private var sezioni: List<Sezione> = emptyList()
@@ -141,7 +142,7 @@ class KaraokeActivity : AppCompatActivity() {
             return
         }
 
-        preparaVoce()
+        preparaMotore()
 
         corpo.text = getString(R.string.estrazione_in_corso)
         esecutore.execute {
@@ -172,62 +173,68 @@ class KaraokeActivity : AppCompatActivity() {
         }
     }
 
-    // ------------------------------------------------------------------ voce
+    // ----------------------------------------------------------- motore voce
 
-    private fun preparaVoce() {
-        voce = TextToSpeech(this, TextToSpeech.OnInitListener { stato ->
-            val motore = voce
-            if (stato != TextToSpeech.SUCCESS || motore == null) {
-                Toast.makeText(this, R.string.voce_assente, Toast.LENGTH_LONG).show()
-            } else {
-                val lingue = listOf(Locale.getDefault(), Locale.ITALIAN, Locale.US)
-                for (lingua in lingue) {
-                    if (motore.isLanguageAvailable(lingua) >= TextToSpeech.LANG_AVAILABLE) {
-                        motore.language = lingua
-                        break
-                    }
-                }
-                motore.setSpeechRate(velocita)
-                motore.setOnUtteranceProgressListener(ascoltatore)
-                vocePronta = true
-            }
-        })
+    override fun onResume() {
+        super.onResume()
+        preparaMotore()
     }
 
-    private val ascoltatore = object : UtteranceProgressListener() {
-
-        override fun onStart(utteranceId: String?) = Unit
-
-        override fun onDone(utteranceId: String?) {
-            val indice = indiceDi(utteranceId) ?: return
-            principale.post {
-                if (!inLettura || indice != fraseCorrente) return@post
-                if (indice + 1 < frasi.size) pronuncia(indice + 1) else fermaLettura()
-            }
+    /** Costruisce il motore vocale secondo le impostazioni, solo se sono cambiate. */
+    private fun preparaMotore() {
+        val firma = impostazioni.firma()
+        if (firma == firmaMotore && motore != null) return
+        fermaLettura()
+        motore?.chiudi()
+        firmaMotore = firma
+        motore = if (impostazioni.elevenPronto) {
+            MotoreEleven(this, impostazioni.chiave, impostazioni.voceId)
+        } else {
+            MotoreSistema(this) { aggiornaSottotitolo() }
         }
+        motore?.ascoltatore = this
+        motore?.impostaVelocita(velocita)
+        aggiornaSottotitolo()
+    }
 
-        @Deprecated("richiesto dalla classe astratta")
-        override fun onError(utteranceId: String?) {
-            principale.post { fermaLettura() }
-        }
-
-        override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-            val indice = indiceDi(utteranceId) ?: return
-            principale.post {
-                if (indice != fraseCorrente || indice >= frasi.size) return@post
-                evidenziaParola(start, end)
-            }
+    private fun aggiornaSottotitolo() {
+        val nome = impostazioni.nomeVoce
+        supportActionBar?.subtitle = if (impostazioni.elevenPronto && nome.isNotBlank()) {
+            getString(R.string.voce_eleven, nome)
+        } else if (impostazioni.elevenPronto) {
+            getString(R.string.voce_eleven_generica)
+        } else {
+            getString(R.string.voce_sistema)
         }
     }
 
-    private fun indiceDi(utteranceId: String?): Int? =
-        utteranceId?.removePrefix("frase")?.toIntOrNull()
+    // ------------------------------------------------------- avanzamento voce
+
+    override fun parolaCorrente(identificativo: Int, da: Int, a: Int) {
+        if (identificativo != fraseCorrente || frasi.isEmpty()) return
+        evidenziaParola(da, a)
+    }
+
+    override fun finita(identificativo: Int) {
+        if (!inLettura || identificativo != fraseCorrente) return
+        if (identificativo + 1 < frasi.size) pronuncia(identificativo + 1) else fermaLettura()
+    }
+
+    override fun fallita(identificativo: Int, messaggio: String?) {
+        fermaLettura()
+        val avviso = if (messaggio.isNullOrBlank()) {
+            getString(R.string.voce_errore)
+        } else {
+            getString(R.string.voce_errore_dettaglio, messaggio)
+        }
+        Toast.makeText(this, avviso, Toast.LENGTH_LONG).show()
+    }
 
     // --------------------------------------------------------------- lettura
 
     private fun alternaLettura() {
         if (frasi.isEmpty()) return
-        if (!vocePronta) {
+        if (motore?.pronto() != true) {
             Toast.makeText(this, R.string.voce_assente, Toast.LENGTH_SHORT).show()
             return
         }
@@ -235,7 +242,7 @@ class KaraokeActivity : AppCompatActivity() {
     }
 
     private fun pronuncia(indice: Int) {
-        val motore = voce ?: return
+        val corrente = motore ?: return
         if (indice < 0 || indice >= frasi.size) {
             fermaLettura()
             return
@@ -247,14 +254,14 @@ class KaraokeActivity : AppCompatActivity() {
         fraseCorrente = indice
         inLettura = true
         aggiornaVista()
-        motore.setSpeechRate(velocita)
-        motore.speak(frasi[indice].testo, TextToSpeech.QUEUE_FLUSH, null, "frase$indice")
+        corrente.impostaVelocita(velocita)
+        corrente.leggi(indice, frasi[indice].testo, frasi.getOrNull(indice + 1)?.testo)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         aggiornaPulsantiLettura()
     }
 
     private fun fermaLettura() {
-        voce?.stop()
+        motore?.ferma()
         inLettura = false
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         aggiornaPulsantiLettura()
@@ -420,13 +427,18 @@ class KaraokeActivity : AppCompatActivity() {
                 velocita = progresso / 10f
                 valore.text = testoVelocita()
                 aggiornaVelocita()
+                motore?.impostaVelocita(velocita)
             }
 
             override fun onStartTrackingTouch(barra: SeekBar?) = Unit
 
             override fun onStopTrackingTouch(barra: SeekBar?) {
-                if (inLettura) {
-                    if (velocita < VELOCITA_MINIMA) fermaLettura() else pronuncia(fraseCorrente)
+                if (!inLettura) return
+                if (velocita < VELOCITA_MINIMA) {
+                    fermaLettura()
+                } else if (motore?.velocitaImmediata != true) {
+                    // la sintesi di sistema applica la velocità solo alla frase seguente
+                    pronuncia(fraseCorrente)
                 }
             }
         })
@@ -546,6 +558,10 @@ class KaraokeActivity : AppCompatActivity() {
                 chiediVelocita()
                 true
             }
+            R.id.azione_voce -> {
+                startActivity(Intent(this, VoceActivity::class.java))
+                true
+            }
             R.id.azione_sezione_precedente -> {
                 saltaSezione(-1)
                 true
@@ -574,9 +590,8 @@ class KaraokeActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        voce?.stop()
-        voce?.shutdown()
-        voce = null
+        motore?.chiudi()
+        motore = null
         esecutore.shutdown()
     }
 

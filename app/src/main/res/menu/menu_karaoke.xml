@@ -28,6 +28,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/azione_voce"
+        android:title="@string/azione_voce"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/azione_chiudi"
         android:title="@string/chiudi"
         app:showAsAction="never" />

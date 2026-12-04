@@ -79,6 +79,10 @@ class MainActivity : AppCompatActivity() {
                 selettore.launch(TIPI_MIME)
                 true
             }
+            R.id.azione_voce -> {
+                startActivity(Intent(this, VoceActivity::class.java))
+                true
+            }
             R.id.azione_informazioni -> {
                 AlertDialog.Builder(this)
                     .setTitle(R.string.informazioni)
