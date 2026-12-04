@@ -10,6 +10,24 @@ App Android minimale per leggere PDF ed ePub. Schermata bianca, nessuna funzione
 - Riconosce il formato dai primi byte del file, non dall'estensione.
 - Si può anche aprire un PDF o un ePub da un gestore file e scegliere "Lettore".
 
+### Karaoke e lettura ad alta voce
+
+Dal menù a tendina in alto a destra (o dalla voce "Apri un file in karaoke" nella
+schermata iniziale) si apre la lettura karaoke:
+
+- il testo del documento viene estratto e mostrato in chiaro, tabelle comprese:
+  le celle diventano testo separato da tabulazioni e ogni riga della tabella va a capo,
+  così la voce le legge nell'ordine;
+- il pulsante **Leggi ad alta voce** avvia la sintesi vocale del telefono e la parola
+  pronunciata in quel momento resta evidenziata, con scorrimento automatico;
+- il pulsante con la velocità apre un regolatore **da 0,0x a 2,7x** (0,0x tiene la voce
+  in pausa, 1,0x è la velocità normale);
+- i documenti lunghi sono divisi in sezioni, scorribili con ‹ e ›; alla fine di una
+  sezione la lettura continua da sola nella successiva.
+
+Il testo dei PDF viene estratto con PdfBox; nei PDF che sono scansioni fotografiche non
+c'è testo da estrarre e il karaoke lo segnala.
+
 Niente annotazioni, niente segnalibri, niente ricerca: quello arriva dopo, se serve.
 
 ## Ottenere l'APK con GitHub (senza installare nulla)
@@ -50,19 +68,24 @@ L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`.
 ## Dettagli tecnici
 
 - Kotlin, `minSdk` 26 (Android 8.0), `compileSdk`/`targetSdk` 35.
-- Nessuna libreria esterna di lettura: PDF con `PdfRenderer` di Android, ePub letto
-  direttamente dallo zip (`container.xml` → OPF → spine) e mostrato in una `WebView`
-  con JavaScript disattivato.
-- Nessun permesso richiesto: i file arrivano dal selettore di sistema.
+- Visualizzazione: PDF con `PdfRenderer` di Android, ePub letto direttamente dallo zip
+  (`container.xml` → OPF → spine) e mostrato in una `WebView` con JavaScript disattivato.
+- Karaoke: `TextToSpeech` di Android con `onRangeStart` per la sincronia parola per parola;
+  testo dei PDF estratto con `com.tom-roush:pdfbox-android`.
+- Nessun permesso richiesto: i file arrivano dal selettore di sistema e la voce è quella
+  di sistema.
 - Tema bianco forzato anche con il telefono in modalità scura.
 
 ## Struttura
 
 ```
 app/src/main/java/com/davideferri/lettore/
-  MainActivity.kt    schermata bianca, selettore file, riconoscimento formato
+  MainActivity.kt    schermata bianca, menù, selettore file, riconoscimento formato
   PdfActivity.kt     rendering delle pagine PDF in un RecyclerView
-  EpubActivity.kt    estrazione dell'ePub e lettura dei capitoli
+  EpubActivity.kt    lettura dei capitoli dell'ePub in WebView
+  KaraokeActivity.kt lettura karaoke: voce, evidenza, velocità, sezioni
+  EstrattoreTesto.kt testo da PDF ed ePub, tabelle comprese
+  ArchivioEpub.kt    estrazione e struttura dell'ePub (container.xml, OPF, spine)
 app/src/main/res/    layout, stringhe (italiano), tema, icona
 .github/workflows/   compilazione automatica dell'APK
 ```

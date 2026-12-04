@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/azione_karaoke"
+        android:title="@string/karaoke"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/azione_chiudi"
+        android:title="@string/chiudi_documento"
+        app:showAsAction="never" />
+
+</menu>

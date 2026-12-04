@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Lettore</string>
+    <string name="pdf">PDF</string>
+    <string name="epub">ePub</string>
     <string name="open_prompt">Apri un PDF o un ePub</string>
     <string name="open_button">Apri file</string>
     <string name="loading">Apertura in corso…</string>
@@ -10,4 +12,24 @@
     <string name="next">Successivo</string>
     <string name="position">%1$d / %2$d</string>
     <string name="page_description">Pagina del documento</string>
+
+    <string name="karaoke">Karaoke</string>
+    <string name="apri_in_karaoke">Apri un file in karaoke</string>
+    <string name="informazioni">Informazioni</string>
+    <string name="testo_informazioni">Lettore: PDF ed ePub, con lettura karaoke sincronizzata con la voce. Nessun dato lascia il telefono.</string>
+    <string name="chiudi_documento">Chiudi il documento</string>
+    <string name="chiudi">Chiudi</string>
+    <string name="riparti">Riparti dall\'inizio</string>
+    <string name="estrazione_in_corso">Estrazione del testo in corso…</string>
+    <string name="nessun_testo">Nessun testo da leggere. Se il PDF è la scansione di pagine fotografate, non contiene testo estraibile.</string>
+    <string name="leggi_ad_alta_voce">Leggi ad alta voce</string>
+    <string name="ferma_lettura">Interrompi la lettura</string>
+    <string name="voce_assente">Sintesi vocale non disponibile su questo telefono</string>
+    <string name="velocita_titolo">Velocità della voce</string>
+    <string name="velocita_predefinita">1,0x</string>
+    <string name="nota_velocita">Da 0,0x a 2,7x. A 0,0x la voce resta in pausa; 1,0x è la velocità normale.</string>
+    <string name="velocita_zero">Velocità a 0,0x: alzala per sentire la voce</string>
+    <string name="sezione">Sezione %1$d di %2$d</string>
+    <string name="sezione_precedente">‹</string>
+    <string name="sezione_successiva">›</string>
 </resources>

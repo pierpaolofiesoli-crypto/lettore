@@ -3,6 +3,7 @@
 
     <application
         android:allowBackup="true"
+        android:largeHeap="true"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
@@ -31,6 +32,10 @@
 
         <activity
             android:name=".EpubActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".KaraokeActivity"
             android:exported="false" />
     </application>
 

@@ -1,5 +1,6 @@
 package com.davideferri.lettore
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -9,11 +10,14 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import java.io.File
@@ -32,10 +36,16 @@ class PdfActivity : AppCompatActivity() {
 
     private lateinit var elenco: RecyclerView
     private lateinit var stato: TextView
+    private var origine: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_pdf)
+
+        val barra: Toolbar = findViewById(R.id.toolbar)
+        setSupportActionBar(barra)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        barra.setNavigationOnClickListener { finish() }
 
         elenco = findViewById(R.id.pageList)
         stato = findViewById(R.id.status)
@@ -47,6 +57,7 @@ class PdfActivity : AppCompatActivity() {
             finish()
             return
         }
+        origine = uri
 
         esecutore.execute {
             try {
@@ -63,6 +74,32 @@ class PdfActivity : AppCompatActivity() {
             } catch (_: Exception) {
                 principale.post { stato.setText(R.string.error_open) }
             }
+        }
+    }
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_lettore, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.azione_karaoke -> {
+                val uri = origine
+                if (uri != null) {
+                    val intento = Intent(this, KaraokeActivity::class.java)
+                    intento.data = uri
+                    intento.putExtra(KaraokeActivity.EXTRA_TIPO, KaraokeActivity.TIPO_PDF)
+                    intento.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(intento)
+                }
+                true
+            }
+            R.id.azione_chiudi -> {
+                finish()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
         }
     }
 

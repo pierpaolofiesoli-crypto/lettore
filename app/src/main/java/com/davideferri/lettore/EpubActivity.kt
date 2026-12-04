@@ -1,22 +1,21 @@
 package com.davideferri.lettore
 
+import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.util.Xml
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.webkit.WebView
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import org.xmlpull.v1.XmlPullParser
-import java.io.BufferedInputStream
+import androidx.appcompat.widget.Toolbar
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.Executors
-import java.util.zip.ZipInputStream
 
 /** Mostra un ePub capitolo per capitolo in una WebView, su sfondo bianco. */
 class EpubActivity : AppCompatActivity() {
@@ -30,11 +29,17 @@ class EpubActivity : AppCompatActivity() {
 
     private var capitoli: List<File> = emptyList()
     private var indice = 0
+    private var origine: Uri? = null
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_epub)
+
+        val barra: Toolbar = findViewById(R.id.toolbar)
+        setSupportActionBar(barra)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        barra.setNavigationOnClickListener { finish() }
 
         vista = findViewById(R.id.webView)
         etichetta = findViewById(R.id.label)
@@ -54,12 +59,13 @@ class EpubActivity : AppCompatActivity() {
             finish()
             return
         }
+        origine = uri
 
         esecutore.execute {
             try {
-                val radice = scompatta(uri)
-                val opf = File(radice, percorsoOpf(radice))
-                val elenco = leggiSpine(opf)
+                val radice = ArchivioEpub.scompatta(this, uri, "epub")
+                val opf = File(radice, ArchivioEpub.percorsoOpf(radice))
+                val elenco = ArchivioEpub.leggiSpine(opf)
                 if (elenco.isEmpty()) throw IllegalStateException("nessun capitolo")
                 principale.post {
                     capitoli = elenco
@@ -79,97 +85,31 @@ class EpubActivity : AppCompatActivity() {
         etichetta.text = getString(R.string.position, indice + 1, capitoli.size)
     }
 
-    /** Estrae l'archivio in cache, rifiutando percorsi che escono dalla cartella. */
-    private fun scompatta(uri: Uri): File {
-        val cartella = File(cacheDir, "epub")
-        cartella.deleteRecursively()
-        cartella.mkdirs()
-        val limite = cartella.canonicalPath + File.separator
-
-        val flusso = contentResolver.openInputStream(uri)
-            ?: throw IllegalStateException("flusso non disponibile")
-        flusso.use { input ->
-            ZipInputStream(BufferedInputStream(input)).use { zip ->
-                var voce = zip.nextEntry
-                while (voce != null) {
-                    val destinazione = File(cartella, voce.name).canonicalFile
-                    if (!destinazione.path.startsWith(limite)) {
-                        throw SecurityException("percorso non valido nell'archivio")
-                    }
-                    if (voce.isDirectory) {
-                        destinazione.mkdirs()
-                    } else {
-                        destinazione.parentFile?.mkdirs()
-                        FileOutputStream(destinazione).use { output -> zip.copyTo(output) }
-                    }
-                    zip.closeEntry()
-                    voce = zip.nextEntry
-                }
-            }
-        }
-        return cartella
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_lettore, menu)
+        return true
     }
 
-    /** Legge META-INF/container.xml e restituisce il percorso del file OPF. */
-    private fun percorsoOpf(radice: File): String {
-        val container = File(radice, "META-INF/container.xml")
-        container.inputStream().use { input ->
-            val analizzatore = Xml.newPullParser()
-            analizzatore.setInput(input, null)
-            var evento = analizzatore.eventType
-            while (evento != XmlPullParser.END_DOCUMENT) {
-                if (evento == XmlPullParser.START_TAG &&
-                    nome(analizzatore) == "rootfile"
-                ) {
-                    val percorso = analizzatore.getAttributeValue(null, "full-path")
-                    if (!percorso.isNullOrBlank()) return Uri.decode(percorso)
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.azione_karaoke -> {
+                val uri = origine
+                if (uri != null) {
+                    val intento = Intent(this, KaraokeActivity::class.java)
+                    intento.data = uri
+                    intento.putExtra(KaraokeActivity.EXTRA_TIPO, KaraokeActivity.TIPO_EPUB)
+                    intento.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(intento)
                 }
-                evento = analizzatore.next()
+                true
             }
-        }
-        throw IllegalStateException("container.xml non valido")
-    }
-
-    /** Legge manifest e spine dell'OPF e restituisce i capitoli nell'ordine di lettura. */
-    private fun leggiSpine(opf: File): List<File> {
-        val manifesto = HashMap<String, String>()
-        val ordine = ArrayList<String>()
-
-        opf.inputStream().use { input ->
-            val analizzatore = Xml.newPullParser()
-            analizzatore.setInput(input, null)
-            var evento = analizzatore.eventType
-            while (evento != XmlPullParser.END_DOCUMENT) {
-                if (evento == XmlPullParser.START_TAG) {
-                    when (nome(analizzatore)) {
-                        "item" -> {
-                            val id = analizzatore.getAttributeValue(null, "id")
-                            val href = analizzatore.getAttributeValue(null, "href")
-                            if (id != null && href != null) manifesto[id] = href
-                        }
-                        "itemref" -> {
-                            val riferimento = analizzatore.getAttributeValue(null, "idref")
-                            if (riferimento != null) ordine.add(riferimento)
-                        }
-                    }
-                }
-                evento = analizzatore.next()
+            R.id.azione_chiudi -> {
+                finish()
+                true
             }
+            else -> super.onOptionsItemSelected(item)
         }
-
-        val base = opf.parentFile ?: cacheDir
-        val risultato = ArrayList<File>()
-        for (id in ordine) {
-            val href = manifesto[id] ?: continue
-            val file = File(base, Uri.decode(href))
-            if (file.isFile) risultato.add(file)
-        }
-        return risultato
     }
-
-    /** Nome del tag senza eventuale prefisso di namespace. */
-    private fun nome(analizzatore: XmlPullParser): String =
-        analizzatore.name?.substringAfterLast(':') ?: ""
 
     override fun onDestroy() {
         super.onDestroy()
