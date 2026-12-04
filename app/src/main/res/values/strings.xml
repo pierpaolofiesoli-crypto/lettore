@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lettore</string>
+    <string name="open_prompt">Apri un PDF o un ePub</string>
+    <string name="open_button">Apri file</string>
+    <string name="loading">Apertura in corso…</string>
+    <string name="error_open">Impossibile aprire il file</string>
+    <string name="unsupported_file">Formato non supportato: serve un PDF o un ePub</string>
+    <string name="previous">Precedente</string>
+    <string name="next">Successivo</string>
+    <string name="position">%1$d / %2$d</string>
+    <string name="page_description">Pagina del documento</string>
+</resources>
