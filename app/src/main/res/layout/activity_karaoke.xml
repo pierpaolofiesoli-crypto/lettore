@@ -1,83 +1,191 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/white"
-    android:orientation="vertical">
+    android:background="@android:color/white">
 
-    <androidx.appcompat.widget.Toolbar
-        android:id="@+id/toolbar"
+    <!-- Modalità normale: testo intero con frase e parola evidenziate -->
+    <LinearLayout
+        android:id="@+id/vistaNormale"
         android:layout_width="match_parent"
-        android:layout_height="?android:attr/actionBarSize"
+        android:layout_height="match_parent"
         android:background="@android:color/white"
-        android:title="@string/karaoke" />
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/etichettaSezione"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:paddingBottom="4dp"
-        android:textColor="#777777"
-        android:textSize="13sp" />
-
-    <ScrollView
-        android:id="@+id/scorrimento"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:background="@android:color/white">
+        <androidx.appcompat.widget.Toolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="?android:attr/actionBarSize"
+            android:background="@android:color/white"
+            android:title="@string/karaoke" />
 
         <TextView
-            android:id="@+id/corpo"
+            android:id="@+id/etichettaPosizione"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:lineSpacingExtra="7dp"
-            android:padding="18dp"
-            android:textColor="#111111"
-            android:textIsSelectable="true"
-            android:textSize="18sp" />
-    </ScrollView>
+            android:gravity="center"
+            android:paddingBottom="4dp"
+            android:textColor="#777777"
+            android:textSize="13sp" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@android:color/white"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
-
-        <Button
-            android:id="@+id/pulsantePrecedente"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="44dp"
-            android:text="@string/sezione_precedente" />
-
-        <Button
-            android:id="@+id/pulsanteLettura"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+        <ScrollView
+            android:id="@+id/scorrimento"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:text="@string/leggi_ad_alta_voce" />
+            android:background="@android:color/white">
 
-        <Button
-            android:id="@+id/pulsanteVelocita"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="56dp"
-            android:text="@string/velocita_predefinita" />
+            <TextView
+                android:id="@+id/corpo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="7dp"
+                android:padding="18dp"
+                android:textColor="#111111"
+                android:textIsSelectable="true"
+                android:textSize="18sp" />
+        </ScrollView>
 
-        <Button
-            android:id="@+id/pulsanteSuccessivo"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minWidth="44dp"
-            android:text="@string/sezione_successiva" />
+            android:background="@android:color/white"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp">
+
+            <Button
+                android:id="@+id/pulsantePrecedente"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/frase_precedente_descrizione"
+                android:minWidth="48dp"
+                android:text="@string/freccia_indietro"
+                android:textSize="22sp" />
+
+            <Button
+                android:id="@+id/pulsanteLettura"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/leggi_ad_alta_voce" />
+
+            <Button
+                android:id="@+id/pulsanteVelocita"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/velocita_predefinita" />
+
+            <Button
+                android:id="@+id/pulsanteSuccessivo"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/frase_successiva_descrizione"
+                android:minWidth="48dp"
+                android:text="@string/freccia_avanti"
+                android:textSize="22sp" />
+        </LinearLayout>
     </LinearLayout>
 
-</LinearLayout>
+    <!-- Karaoke Plus: schermata blu, una frase per volta -->
+    <LinearLayout
+        android:id="@+id/vistaPlus"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/karaoke_blu"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/etichettaPlus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingTop="12dp"
+            android:paddingBottom="4dp"
+            android:textColor="#BBDEFB"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/frasePlus"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:lineSpacingExtra="8dp"
+            android:padding="24dp"
+            android:textColor="@android:color/white"
+            android:textSize="28sp"
+            app:autoSizeMaxTextSize="30sp"
+            app:autoSizeMinTextSize="15sp"
+            app:autoSizeTextType="uniform" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="8dp">
+
+            <Button
+                android:id="@+id/pulsantePrecedentePlus"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/frase_precedente_descrizione"
+                android:minWidth="48dp"
+                android:text="@string/freccia_indietro"
+                android:textColor="@android:color/white"
+                android:textSize="22sp" />
+
+            <Button
+                android:id="@+id/pulsanteLetturaPlus"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/leggi_breve"
+                android:textColor="@android:color/white" />
+
+            <Button
+                android:id="@+id/pulsanteSuccessivoPlus"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/frase_successiva_descrizione"
+                android:minWidth="48dp"
+                android:text="@string/freccia_avanti"
+                android:textColor="@android:color/white"
+                android:textSize="22sp" />
+
+            <Button
+                android:id="@+id/pulsanteVelocitaPlus"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="56dp"
+                android:text="@string/velocita_predefinita"
+                android:textColor="@android:color/white" />
+
+            <Button
+                android:id="@+id/pulsanteEsciPlus"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="48dp"
+                android:text="@string/esci"
+                android:textColor="#BBDEFB" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>

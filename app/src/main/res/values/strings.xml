@@ -29,7 +29,16 @@
     <string name="velocita_predefinita">1,0x</string>
     <string name="nota_velocita">Da 0,0x a 2,7x. A 0,0x la voce resta in pausa; 1,0x è la velocità normale.</string>
     <string name="velocita_zero">Velocità a 0,0x: alzala per sentire la voce</string>
-    <string name="sezione">Sezione %1$d di %2$d</string>
-    <string name="sezione_precedente">‹</string>
-    <string name="sezione_successiva">›</string>
+    <string name="posizione_karaoke">Frase %1$d di %2$d · sezione %3$d di %4$d</string>
+    <string name="frase_di">Frase %1$d di %2$d</string>
+    <string name="freccia_indietro">‹</string>
+    <string name="freccia_avanti">›</string>
+    <string name="frase_precedente_descrizione">Frase precedente</string>
+    <string name="frase_successiva_descrizione">Frase successiva</string>
+    <string name="sezione_precedente_menu">Sezione precedente</string>
+    <string name="sezione_successiva_menu">Sezione successiva</string>
+    <string name="karaoke_plus">Karaoke Plus (schermata blu)</string>
+    <string name="leggi_breve">Leggi</string>
+    <string name="pausa_breve">Pausa</string>
+    <string name="esci">Esci</string>
 </resources>

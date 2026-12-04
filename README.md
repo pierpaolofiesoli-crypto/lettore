@@ -22,8 +22,18 @@ schermata iniziale) si apre la lettura karaoke:
   pronunciata in quel momento resta evidenziata, con scorrimento automatico;
 - il pulsante con la velocità apre un regolatore **da 0,0x a 2,7x** (0,0x tiene la voce
   in pausa, 1,0x è la velocità normale);
-- i documenti lunghi sono divisi in sezioni, scorribili con ‹ e ›; alla fine di una
-  sezione la lettura continua da sola nella successiva.
+- i tasti **‹** e **›** si spostano di una frase alla volta: a voce attiva la lettura
+  riparte da quella frase, a voce ferma cambia solo la frase evidenziata;
+- l'unità di lettura è la frase, quindi la voce passa da sola alla successiva fino alla
+  fine del testo; dal menù si salta anche di sezione.
+
+### Karaoke Plus
+
+Dal menù, "Karaoke Plus (schermata blu)" passa a una schermata blu a tutto schermo che
+mostra **una frase per volta**, grande e centrata, con le parole già pronunciate in giallo.
+Finita la frase passa da sola alla successiva, alla velocità impostata. In basso restano
+‹ e ›, Leggi/Pausa, la velocità e Esci; anche il tasto indietro del telefono torna alla
+modalità normale. Lo schermo resta acceso mentre la voce legge.
 
 Il testo dei PDF viene estratto con PdfBox; nei PDF che sono scansioni fotografiche non
 c'è testo da estrarre e il karaoke lo segnala.

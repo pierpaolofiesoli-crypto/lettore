@@ -3,6 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/azione_plus"
+        android:title="@string/karaoke_plus"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/azione_riparti"
         android:title="@string/riparti"
         app:showAsAction="never" />
@@ -10,6 +15,16 @@
     <item
         android:id="@+id/azione_velocita"
         android:title="@string/velocita_titolo"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/azione_sezione_precedente"
+        android:title="@string/sezione_precedente_menu"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/azione_sezione_successiva"
+        android:title="@string/sezione_successiva_menu"
         app:showAsAction="never" />
 
     <item

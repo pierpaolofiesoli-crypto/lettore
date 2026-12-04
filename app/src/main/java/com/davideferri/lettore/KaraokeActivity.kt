@@ -8,14 +8,18 @@ import android.speech.tts.UtteranceProgressListener
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
 import android.view.Menu
 import android.view.MenuItem
+import android.view.View
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -23,34 +27,57 @@ import java.util.Locale
 import java.util.concurrent.Executors
 
 /**
- * Lettura karaoke: il testo del documento viene mostrato in chiaro e la parola
- * pronunciata in quel momento resta evidenziata, in sincrono con la voce.
+ * Lettura karaoke. Due modalità sulla stessa base:
+ *
+ * - normale: il testo resta visibile, la frase in lettura è evidenziata e la parola
+ *   pronunciata lo è più intensamente; i tasti ‹ › si spostano di frase;
+ * - Karaoke Plus: schermata blu che mostra una frase per volta, con le parole già
+ *   pronunciate in giallo, e passa da sola alla frase seguente.
+ *
+ * L'unità di lettura è la frase: ogni frase è un enunciato della sintesi vocale, così
+ * spostarsi, ripartire e cambiare velocità funzionano allo stesso modo nelle due modalità.
  */
 class KaraokeActivity : AppCompatActivity() {
 
-    private class Blocco(val testo: String, val scostamento: Int)
+    private class Frase(val testo: String, val inizio: Int)
+
+    private class Sezione(val testo: String, val inizio: Int)
 
     private val esecutore = Executors.newSingleThreadExecutor()
     private val principale = Handler(Looper.getMainLooper())
-    private val evidenziatore = BackgroundColorSpan(COLORE_EVIDENZA)
 
+    private val spanFrase = BackgroundColorSpan(COLORE_FRASE)
+    private val spanParola = BackgroundColorSpan(COLORE_PAROLA)
+    private val spanLette = ForegroundColorSpan(COLORE_LETTE)
+
+    private lateinit var vistaNormale: View
     private lateinit var corpo: TextView
     private lateinit var scorrimento: ScrollView
-    private lateinit var etichettaSezione: TextView
+    private lateinit var etichettaPosizione: TextView
     private lateinit var pulsanteLettura: Button
     private lateinit var pulsanteVelocita: Button
     private lateinit var pulsantePrecedente: Button
     private lateinit var pulsanteSuccessivo: Button
 
+    private lateinit var vistaPlus: View
+    private lateinit var frasePlus: TextView
+    private lateinit var etichettaPlus: TextView
+    private lateinit var pulsanteLetturaPlus: Button
+    private lateinit var pulsanteVelocitaPlus: Button
+
     private var voce: TextToSpeech? = null
     private var vocePronta = false
 
-    private var sezioni: List<String> = emptyList()
-    private var sezioneCorrente = 0
-    private var blocchi: List<Blocco> = emptyList()
+    private var testoCompleto = ""
+    private var sezioni: List<Sezione> = emptyList()
+    private var frasi: List<Frase> = emptyList()
     private var contenuto: Spannable = SpannableString("")
+    private var testoPlus: Spannable = SpannableString("")
 
+    private var fraseCorrente = 0
+    private var sezioneMostrata = -1
     private var inLettura = false
+    private var plusAttivo = false
     private var velocita = 1.0f
     private var ultimaRiga = -1
 
@@ -63,19 +90,45 @@ class KaraokeActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         barra.setNavigationOnClickListener { finish() }
 
+        vistaNormale = findViewById(R.id.vistaNormale)
         corpo = findViewById(R.id.corpo)
         scorrimento = findViewById(R.id.scorrimento)
-        etichettaSezione = findViewById(R.id.etichettaSezione)
+        etichettaPosizione = findViewById(R.id.etichettaPosizione)
         pulsanteLettura = findViewById(R.id.pulsanteLettura)
         pulsanteVelocita = findViewById(R.id.pulsanteVelocita)
         pulsantePrecedente = findViewById(R.id.pulsantePrecedente)
         pulsanteSuccessivo = findViewById(R.id.pulsanteSuccessivo)
 
+        vistaPlus = findViewById(R.id.vistaPlus)
+        frasePlus = findViewById(R.id.frasePlus)
+        etichettaPlus = findViewById(R.id.etichettaPlus)
+        pulsanteLetturaPlus = findViewById(R.id.pulsanteLetturaPlus)
+        pulsanteVelocitaPlus = findViewById(R.id.pulsanteVelocitaPlus)
+
         pulsanteLettura.setOnClickListener { alternaLettura() }
+        pulsanteLetturaPlus.setOnClickListener { alternaLettura() }
         pulsanteVelocita.setOnClickListener { chiediVelocita() }
-        pulsantePrecedente.setOnClickListener { cambiaSezione(sezioneCorrente - 1) }
-        pulsanteSuccessivo.setOnClickListener { cambiaSezione(sezioneCorrente + 1) }
+        pulsanteVelocitaPlus.setOnClickListener { chiediVelocita() }
+        pulsantePrecedente.setOnClickListener { vaiAllaFrase(fraseCorrente - 1) }
+        pulsanteSuccessivo.setOnClickListener { vaiAllaFrase(fraseCorrente + 1) }
+        findViewById<Button>(R.id.pulsantePrecedentePlus)
+            .setOnClickListener { vaiAllaFrase(fraseCorrente - 1) }
+        findViewById<Button>(R.id.pulsanteSuccessivoPlus)
+            .setOnClickListener { vaiAllaFrase(fraseCorrente + 1) }
+        findViewById<Button>(R.id.pulsanteEsciPlus).setOnClickListener { chiudiPlus() }
+
         aggiornaVelocita()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (plusAttivo) {
+                    chiudiPlus()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         val uri = intent?.data
         val tipo = intent?.getStringExtra(EXTRA_TIPO)
@@ -93,12 +146,16 @@ class KaraokeActivity : AppCompatActivity() {
                     if (tipo == TIPO_PDF) EstrattoreTesto.daPdf(this, uri)
                     else EstrattoreTesto.daEpub(this, uri)
                 val pezzi = dividiInSezioni(testo)
+                val enunciati = dividiInFrasi(testo)
                 principale.post {
-                    if (pezzi.isEmpty()) {
+                    if (enunciati.isEmpty()) {
                         corpo.text = getString(R.string.nessun_testo)
                     } else {
+                        testoCompleto = testo
                         sezioni = pezzi
-                        mostraSezione(0)
+                        frasi = enunciati
+                        fraseCorrente = 0
+                        aggiornaVista()
                     }
                 }
             } catch (_: Exception) {
@@ -135,14 +192,9 @@ class KaraokeActivity : AppCompatActivity() {
 
         override fun onDone(utteranceId: String?) {
             val indice = indiceDi(utteranceId) ?: return
-            if (indice < blocchi.size - 1) return
             principale.post {
-                if (sezioneCorrente < sezioni.size - 1) {
-                    mostraSezione(sezioneCorrente + 1)
-                    avviaLettura(0)
-                } else {
-                    fermaLettura()
-                }
+                if (!inLettura || indice != fraseCorrente) return@post
+                if (indice + 1 < frasi.size) pronuncia(indice + 1) else fermaLettura()
             }
         }
 
@@ -153,54 +205,177 @@ class KaraokeActivity : AppCompatActivity() {
 
         override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
             val indice = indiceDi(utteranceId) ?: return
-            if (indice >= blocchi.size) return
-            val scostamento = blocchi[indice].scostamento
-            principale.post { evidenzia(scostamento + start, scostamento + end) }
+            principale.post {
+                if (indice != fraseCorrente || indice >= frasi.size) return@post
+                evidenziaParola(start, end)
+            }
         }
     }
 
     private fun indiceDi(utteranceId: String?): Int? =
-        utteranceId?.removePrefix("blocco")?.toIntOrNull()
+        utteranceId?.removePrefix("frase")?.toIntOrNull()
 
     // --------------------------------------------------------------- lettura
 
     private fun alternaLettura() {
-        if (sezioni.isEmpty()) return
+        if (frasi.isEmpty()) return
         if (!vocePronta) {
             Toast.makeText(this, R.string.voce_assente, Toast.LENGTH_SHORT).show()
             return
         }
-        if (inLettura) fermaLettura() else avviaLettura(0)
+        if (inLettura) fermaLettura() else pronuncia(fraseCorrente)
     }
 
-    private fun avviaLettura(daBlocco: Int) {
+    private fun pronuncia(indice: Int) {
         val motore = voce ?: return
+        if (indice < 0 || indice >= frasi.size) {
+            fermaLettura()
+            return
+        }
         if (velocita < VELOCITA_MINIMA) {
             Toast.makeText(this, R.string.velocita_zero, Toast.LENGTH_SHORT).show()
             return
         }
-        motore.stop()
-        motore.setSpeechRate(velocita)
-        for (indice in daBlocco until blocchi.size) {
-            val modo =
-                if (indice == daBlocco) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            motore.speak(blocchi[indice].testo, modo, null, "blocco$indice")
-        }
+        fraseCorrente = indice
         inLettura = true
-        aggiornaPulsanteLettura()
+        aggiornaVista()
+        motore.setSpeechRate(velocita)
+        motore.speak(frasi[indice].testo, TextToSpeech.QUEUE_FLUSH, null, "frase$indice")
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        aggiornaPulsantiLettura()
     }
 
     private fun fermaLettura() {
         voce?.stop()
         inLettura = false
-        aggiornaPulsanteLettura()
-        contenuto.removeSpan(evidenziatore)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        aggiornaPulsantiLettura()
+        contenuto.removeSpan(spanParola)
+        testoPlus.removeSpan(spanLette)
     }
 
-    private fun aggiornaPulsanteLettura() {
-        pulsanteLettura.setText(
-            if (inLettura) R.string.ferma_lettura else R.string.leggi_ad_alta_voce
+    /** Sposta di una frase: se la voce è attiva riparte da lì, altrimenti aggiorna la vista. */
+    private fun vaiAllaFrase(indice: Int) {
+        if (frasi.isEmpty()) return
+        if (indice < 0 || indice >= frasi.size) return
+        if (inLettura) {
+            pronuncia(indice)
+        } else {
+            fraseCorrente = indice
+            aggiornaVista()
+        }
+    }
+
+    private fun aggiornaPulsantiLettura() {
+        val etichetta = if (inLettura) R.string.ferma_lettura else R.string.leggi_ad_alta_voce
+        pulsanteLettura.setText(etichetta)
+        pulsanteLetturaPlus.setText(
+            if (inLettura) R.string.pausa_breve else R.string.leggi_breve
         )
+    }
+
+    // ----------------------------------------------------------- Karaoke Plus
+
+    private fun apriPlus() {
+        if (frasi.isEmpty()) return
+        plusAttivo = true
+        vistaPlus.visibility = View.VISIBLE
+        vistaNormale.visibility = View.INVISIBLE
+        supportActionBar?.hide()
+        aggiornaVista()
+    }
+
+    private fun chiudiPlus() {
+        plusAttivo = false
+        vistaPlus.visibility = View.GONE
+        vistaNormale.visibility = View.VISIBLE
+        supportActionBar?.show()
+        aggiornaVista()
+    }
+
+    // ----------------------------------------------------------------- vista
+
+    private fun aggiornaVista() {
+        if (frasi.isEmpty()) return
+        val frase = frasi[fraseCorrente]
+        if (plusAttivo) {
+            testoPlus = SpannableString(frase.testo)
+            frasePlus.setText(testoPlus, TextView.BufferType.SPANNABLE)
+            testoPlus = frasePlus.text as Spannable
+            etichettaPlus.text =
+                getString(R.string.frase_di, fraseCorrente + 1, frasi.size)
+        } else {
+            mostraSezioneDi(frase.inizio)
+            evidenziaFrase(frase)
+            etichettaPosizione.text = getString(
+                R.string.posizione_karaoke,
+                fraseCorrente + 1,
+                frasi.size,
+                sezioneMostrata + 1,
+                sezioni.size
+            )
+        }
+        aggiornaPulsantiLettura()
+        pulsantePrecedente.isEnabled = fraseCorrente > 0
+        pulsanteSuccessivo.isEnabled = fraseCorrente < frasi.size - 1
+    }
+
+    private fun mostraSezioneDi(posizione: Int) {
+        val indice = indiceSezione(posizione)
+        if (indice == sezioneMostrata) return
+        sezioneMostrata = indice
+        corpo.setText(SpannableString(sezioni[indice].testo), TextView.BufferType.SPANNABLE)
+        contenuto = corpo.text as Spannable
+        ultimaRiga = -1
+    }
+
+    private fun indiceSezione(posizione: Int): Int {
+        var trovato = 0
+        for (i in sezioni.indices) {
+            if (sezioni[i].inizio <= posizione) trovato = i else break
+        }
+        return trovato
+    }
+
+    private fun evidenziaFrase(frase: Frase) {
+        val base = sezioni[sezioneMostrata].inizio
+        val da = (frase.inizio - base).coerceIn(0, contenuto.length)
+        val a = (da + frase.testo.length).coerceIn(da, contenuto.length)
+        contenuto.removeSpan(spanFrase)
+        contenuto.removeSpan(spanParola)
+        if (a > da) {
+            contenuto.setSpan(spanFrase, da, a, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            scorriSu(da)
+        }
+    }
+
+    private fun evidenziaParola(da: Int, a: Int) {
+        if (a <= da) return
+        val frase = frasi[fraseCorrente]
+        if (plusAttivo) {
+            val fine = a.coerceIn(0, testoPlus.length)
+            testoPlus.removeSpan(spanLette)
+            testoPlus.setSpan(spanLette, 0, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            return
+        }
+        val base = sezioni[sezioneMostrata].inizio
+        val inizio = (frase.inizio - base + da).coerceIn(0, contenuto.length)
+        val fine = (frase.inizio - base + a).coerceIn(inizio, contenuto.length)
+        if (fine <= inizio) return
+        contenuto.removeSpan(spanParola)
+        contenuto.setSpan(spanParola, inizio, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        scorriSu(inizio)
+    }
+
+    private fun scorriSu(posizione: Int) {
+        val disposizione = corpo.layout ?: return
+        if (posizione > corpo.text.length) return
+        val riga = disposizione.getLineForOffset(posizione)
+        if (riga == ultimaRiga) return
+        ultimaRiga = riga
+        val alto = disposizione.getLineTop(riga) + corpo.paddingTop
+        val obiettivo = (alto - scorrimento.height / 3).coerceAtLeast(0)
+        scorrimento.smoothScrollTo(0, obiettivo)
     }
 
     // -------------------------------------------------------------- velocita
@@ -237,7 +412,7 @@ class KaraokeActivity : AppCompatActivity() {
 
             override fun onStopTrackingTouch(barra: SeekBar?) {
                 if (inLettura) {
-                    if (velocita < VELOCITA_MINIMA) fermaLettura() else avviaLettura(0)
+                    if (velocita < VELOCITA_MINIMA) fermaLettura() else pronuncia(fraseCorrente)
                 }
             }
         })
@@ -253,38 +428,17 @@ class KaraokeActivity : AppCompatActivity() {
         String.format(Locale.getDefault(), "%.1fx", velocita)
 
     private fun aggiornaVelocita() {
-        pulsanteVelocita.text = testoVelocita()
+        val etichetta = testoVelocita()
+        pulsanteVelocita.text = etichetta
+        pulsanteVelocitaPlus.text = etichetta
     }
 
-    // --------------------------------------------------------------- sezioni
+    // -------------------------------------------------------- suddivisioni
 
-    private fun cambiaSezione(destinazione: Int) {
-        if (sezioni.isEmpty()) return
-        if (destinazione < 0 || destinazione > sezioni.size - 1) return
-        val stavaLeggendo = inLettura
-        fermaLettura()
-        mostraSezione(destinazione)
-        if (stavaLeggendo) avviaLettura(0)
-    }
-
-    private fun mostraSezione(indice: Int) {
-        sezioneCorrente = indice.coerceIn(0, sezioni.size - 1)
-        corpo.setText(SpannableString(sezioni[sezioneCorrente]), TextView.BufferType.SPANNABLE)
-        contenuto = corpo.text as Spannable
-        blocchi = dividiInBlocchi(sezioni[sezioneCorrente])
-        ultimaRiga = -1
-        scorrimento.scrollTo(0, 0)
-        etichettaSezione.text =
-            getString(R.string.sezione, sezioneCorrente + 1, sezioni.size)
-        val piuDiUna = sezioni.size > 1
-        pulsantePrecedente.isEnabled = piuDiUna && sezioneCorrente > 0
-        pulsanteSuccessivo.isEnabled = piuDiUna && sezioneCorrente < sezioni.size - 1
-    }
-
-    /** Spezza il testo in sezioni visualizzabili, tagliando a fine paragrafo. */
-    private fun dividiInSezioni(testo: String): List<String> {
+    /** Sezioni visualizzabili, tagliate a fine paragrafo. */
+    private fun dividiInSezioni(testo: String): List<Sezione> {
         if (testo.isBlank()) return emptyList()
-        val risultato = ArrayList<String>()
+        val risultato = ArrayList<Sezione>()
         var inizio = 0
         while (inizio < testo.length) {
             var fine = (inizio + SEZIONE_MASSIMA).coerceAtMost(testo.length)
@@ -292,48 +446,68 @@ class KaraokeActivity : AppCompatActivity() {
                 val taglio = testo.lastIndexOf("\n\n", fine)
                 if (taglio > inizio + SEZIONE_MASSIMA / 4) fine = taglio + 2
             }
-            risultato.add(testo.substring(inizio, fine))
+            risultato.add(Sezione(testo.substring(inizio, fine), inizio))
             inizio = fine
         }
         return risultato
     }
 
-    /** Spezza una sezione in enunciati che il motore vocale accetta. */
-    private fun dividiInBlocchi(testo: String): List<Blocco> {
-        val risultato = ArrayList<Blocco>()
+    /**
+     * Frasi: taglia su punteggiatura forte, su fine riga e su tabulazione, così anche
+     * le celle di una tabella diventano frasi a sé.
+     */
+    private fun dividiInFrasi(testo: String): List<Frase> {
+        val risultato = ArrayList<Frase>()
         var inizio = 0
-        while (inizio < testo.length) {
-            var fine = (inizio + BLOCCO_MASSIMO).coerceAtMost(testo.length)
-            if (fine < testo.length) {
-                val taglio = testo.lastIndexOfAny(
-                    charArrayOf('\n', '.', '!', '?', ';', ':', '\t'),
-                    fine - 1
-                )
-                if (taglio > inizio + BLOCCO_MASSIMO / 5) fine = taglio + 1
+        var i = 0
+        while (i < testo.length) {
+            val c = testo[i]
+            val chiude = when (c) {
+                '\n', '\t' -> true
+                '.', '!', '?', ';', '…' ->
+                    i + 1 >= testo.length || testo[i + 1].isWhitespace()
+                else -> false
             }
-            risultato.add(Blocco(testo.substring(inizio, fine), inizio))
-            inizio = fine
+            if (chiude) {
+                aggiungiFrase(risultato, testo, inizio, i + 1)
+                var prossimo = i + 1
+                while (prossimo < testo.length && testo[prossimo].isWhitespace()) prossimo++
+                inizio = prossimo
+                i = prossimo
+            } else {
+                i++
+            }
         }
+        if (inizio < testo.length) aggiungiFrase(risultato, testo, inizio, testo.length)
         return risultato
     }
 
-    // ------------------------------------------------------------- evidenza
-
-    private fun evidenzia(inizio: Int, fine: Int) {
-        if (inizio < 0 || fine > contenuto.length || fine <= inizio) return
-        contenuto.removeSpan(evidenziatore)
-        contenuto.setSpan(evidenziatore, inizio, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        scorriSu(inizio)
-    }
-
-    private fun scorriSu(posizione: Int) {
-        val disposizione = corpo.layout ?: return
-        val riga = disposizione.getLineForOffset(posizione)
-        if (riga == ultimaRiga) return
-        ultimaRiga = riga
-        val alto = disposizione.getLineTop(riga) + corpo.paddingTop
-        val obiettivo = (alto - scorrimento.height / 3).coerceAtLeast(0)
-        scorrimento.smoothScrollTo(0, obiettivo)
+    private fun aggiungiFrase(
+        destinazione: MutableList<Frase>,
+        testo: String,
+        da: Int,
+        a: Int
+    ) {
+        var inizio = da
+        var fine = a
+        while (inizio < fine && testo[inizio].isWhitespace()) inizio++
+        while (fine > inizio && testo[fine - 1].isWhitespace()) fine--
+        if (fine - inizio < 2) return
+        if (fine - inizio <= FRASE_MASSIMA) {
+            destinazione.add(Frase(testo.substring(inizio, fine), inizio))
+            return
+        }
+        // Frase troppo lunga per il motore vocale: la si spezza su virgole o spazi.
+        var p = inizio
+        while (p < fine) {
+            var q = (p + FRASE_MASSIMA).coerceAtMost(fine)
+            if (q < fine) {
+                val taglio = testo.lastIndexOfAny(charArrayOf(',', ':', ' '), q - 1)
+                if (taglio > p + 100) q = taglio + 1
+            }
+            destinazione.add(Frase(testo.substring(p, q), p))
+            p = q
+        }
     }
 
     // ----------------------------------------------------------------- menu
@@ -345,13 +519,25 @@ class KaraokeActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.azione_plus -> {
+                apriPlus()
+                true
+            }
             R.id.azione_riparti -> {
-                cambiaSezione(0)
-                avviaLettura(0)
+                vaiAllaFrase(0)
+                if (!inLettura) pronuncia(0)
                 true
             }
             R.id.azione_velocita -> {
                 chiediVelocita()
+                true
+            }
+            R.id.azione_sezione_precedente -> {
+                saltaSezione(-1)
+                true
+            }
+            R.id.azione_sezione_successiva -> {
+                saltaSezione(1)
                 true
             }
             R.id.azione_chiudi -> {
@@ -360,6 +546,16 @@ class KaraokeActivity : AppCompatActivity() {
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    /** Porta la lettura alla prima frase della sezione precedente o successiva. */
+    private fun saltaSezione(passo: Int) {
+        if (sezioni.isEmpty() || frasi.isEmpty()) return
+        val destinazione = (indiceSezione(frasi[fraseCorrente].inizio) + passo)
+            .coerceIn(0, sezioni.size - 1)
+        val partenza = sezioni[destinazione].inizio
+        val indice = frasi.indexOfFirst { it.inizio >= partenza }
+        if (indice >= 0) vaiAllaFrase(indice)
     }
 
     override fun onDestroy() {
@@ -375,9 +571,11 @@ class KaraokeActivity : AppCompatActivity() {
         const val TIPO_PDF = "pdf"
         const val TIPO_EPUB = "epub"
 
-        private val COLORE_EVIDENZA = 0xFFFFE082.toInt()
+        private val COLORE_FRASE = 0xFFFFF7C2.toInt()
+        private val COLORE_PAROLA = 0xFFFFD54F.toInt()
+        private val COLORE_LETTE = 0xFFFFEB3B.toInt()
         private const val SEZIONE_MASSIMA = 30000
-        private const val BLOCCO_MASSIMO = 2000
+        private const val FRASE_MASSIMA = 1200
         private const val VELOCITA_MINIMA = 0.1f
         private const val VELOCITA_MASSIMA = 2.7f
     }
