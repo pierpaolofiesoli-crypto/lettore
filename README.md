@@ -65,6 +65,37 @@ Da terminale (serve l'Android SDK installato e `ANDROID_HOME` impostata):
 ```
 L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Firma dell'APK e aggiornamenti
+
+Android rifiuta di installare un APK sopra un altro se i due sono firmati con certificati
+diversi: l'errore e' "conflitto con un pacchetto gia' esistente". Senza una chiave stabile
+ogni compilazione genera un certificato nuovo, quindi ogni aggiornamento richiede di
+disinstallare prima l'app.
+
+Per avere aggiornamenti diretti serve una chiave di firma fissa, che non va messa nel
+repository. Si configura una volta sola, con due secret:
+
+1. Repository -> **Settings** -> **Secrets and variables** -> **Actions** -> **New repository secret**
+2. Primo secret: nome `FIRMA_BASE64`, valore il file `.jks` convertito in base64
+3. Secondo secret: nome `FIRMA_PASSWORD`, valore la password del keystore
+
+Da quel momento il workflow ricostruisce la chiave a ogni build e gli APK si installano
+uno sopra l'altro. Senza i secret la compilazione funziona comunque, con un certificato di
+debug temporaneo, e ogni installazione richiede di disinstallare la versione precedente.
+
+Per generare una chiave da zero:
+
+```
+keytool -genkeypair -keystore firma-lettore.jks -storetype PKCS12 \
+  -storepass LA_TUA_PASSWORD -keypass LA_TUA_PASSWORD -alias lettore \
+  -dname "CN=Lettore, O=Lettore, C=IT" -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 firma-lettore.jks > firma-base64.txt
+```
+
+La chiave va conservata: perderla significa non poter piu' aggiornare l'app installata.
+Per una pubblicazione sul Play Store serve una chiave di rilascio, custodita con la stessa
+cura e mai committata.
+
 ## Dettagli tecnici
 
 - Kotlin, `minSdk` 26 (Android 8.0), `compileSdk`/`targetSdk` 35.
