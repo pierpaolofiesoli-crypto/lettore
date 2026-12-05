@@ -1,6 +1,5 @@
 package com.davideferri.lettore
 
-import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -8,11 +7,14 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
+import android.view.GestureDetector
 import android.view.Menu
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
@@ -51,6 +53,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
     private val spanFrase = BackgroundColorSpan(COLORE_FRASE)
     private val spanParola = BackgroundColorSpan(COLORE_PAROLA)
     private val spanLette = ForegroundColorSpan(COLORE_LETTE)
+    private val spanTrovato = BackgroundColorSpan(COLORE_TROVATO)
 
     private lateinit var vistaNormale: View
     private lateinit var corpo: TextView
@@ -69,9 +72,9 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
     private lateinit var pulsantePrecedentePlus: Button
     private lateinit var pulsanteSuccessivoPlus: Button
 
-    private val impostazioni by lazy { ImpostazioniVoce(this) }
     private var motore: MotoreVoce? = null
-    private var firmaMotore = ""
+    private var ultimaRicerca = ""
+    private var ultimaPosizioneTrovata = -1
 
 
     private var testoCompleto = ""
@@ -117,6 +120,8 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         pulsanteVelocitaPlus = findViewById(R.id.pulsanteVelocitaPlus)
         pulsantePrecedentePlus = findViewById(R.id.pulsantePrecedentePlus)
         pulsanteSuccessivoPlus = findViewById(R.id.pulsanteSuccessivoPlus)
+
+        corpo.setOnTouchListener { _, evento -> gesti.onTouchEvent(evento) }
 
         pulsanteLettura.setOnClickListener { alternaLettura() }
         pulsanteLetturaPlus.setOnClickListener { alternaLettura() }
@@ -171,6 +176,11 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
                             apriPlus()
                         } else {
                             aggiornaVista()
+                            Toast.makeText(
+                                this,
+                                R.string.suggerimento_doppio_tocco,
+                                Toast.LENGTH_LONG
+                            ).show()
                         }
                     }
                 }
@@ -182,37 +192,48 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
 
     // ----------------------------------------------------------- motore voce
 
-    override fun onResume() {
-        super.onResume()
-        preparaMotore()
-    }
-
-    /** Costruisce il motore vocale secondo le impostazioni, solo se sono cambiate. */
     private fun preparaMotore() {
-        val firma = impostazioni.firma()
-        if (firma == firmaMotore && motore != null) return
-        fermaLettura()
-        motore?.chiudi()
-        firmaMotore = firma
-        motore = if (impostazioni.elevenPronto) {
-            MotoreEleven(this, impostazioni.chiave, impostazioni.voceId)
-        } else {
-            MotoreSistema(this) { aggiornaSottotitolo() }
-        }
-        motore?.ascoltatore = this
-        motore?.impostaVelocita(velocita)
+        if (motore != null) return
+        val nuovo = MotoreVoce(this) { aggiornaSottotitolo() }
+        nuovo.ascoltatore = this
+        nuovo.impostaVelocita(velocita)
+        motore = nuovo
         aggiornaSottotitolo()
     }
 
     private fun aggiornaSottotitolo() {
-        val nome = impostazioni.nomeVoce
-        supportActionBar?.subtitle = if (impostazioni.elevenPronto && nome.isNotBlank()) {
-            getString(R.string.voce_eleven, nome)
-        } else if (impostazioni.elevenPronto) {
-            getString(R.string.voce_eleven_generica)
-        } else {
+        val nome = motore?.descrizioneVoce()
+        supportActionBar?.subtitle = if (nome.isNullOrBlank()) {
             getString(R.string.voce_sistema)
+        } else {
+            getString(R.string.voce_scelta, nome)
         }
+    }
+
+    // ------------------------------------------------- tocco sul testo
+
+    /** Doppio tocco su una frase: la lettura riprende da quella frase. */
+    private val gesti by lazy {
+        GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+
+            override fun onDown(evento: MotionEvent): Boolean = true
+
+            override fun onDoubleTap(evento: MotionEvent): Boolean {
+                leggiDallaPosizione(evento.x, evento.y)
+                return true
+            }
+        })
+    }
+
+    private fun leggiDallaPosizione(x: Float, y: Float) {
+        if (frasi.isEmpty() || sezioneMostrata < 0) return
+        val disposizione = corpo.layout ?: return
+        val verticale = (y - corpo.totalPaddingTop).toInt().coerceAtLeast(0)
+        val riga = disposizione.getLineForVertical(verticale)
+        val orizzontale = x - corpo.totalPaddingLeft
+        val posizione = disposizione.getOffsetForHorizontal(riga, orizzontale)
+        val globale = sezioni[sezioneMostrata].inizio + posizione
+        avviaLettura(indiceFrasePer(globale))
     }
 
     // ------------------------------------------------------- avanzamento voce
@@ -274,6 +295,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
             return
         }
         braniInCorso.clear()
+        contenuto.removeSpan(spanTrovato)
         prossimaFraseDaAccodare = daFrase.coerceIn(0, frasi.size - 1)
         fraseCorrente = prossimaFraseDaAccodare
         inLettura = true
@@ -516,8 +538,8 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
                 if (!inLettura) return
                 if (velocita < VELOCITA_MINIMA) {
                     fermaLettura()
-                } else if (motore?.velocitaImmediata != true) {
-                    // la sintesi di sistema applica la velocità solo al brano seguente
+                } else {
+                    // la sintesi di sistema applica la velocità dal brano seguente
                     avviaLettura(fraseCorrente)
                 }
             }
@@ -638,6 +660,85 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         }
     }
 
+    // --------------------------------------------------------------- ricerca
+
+    private fun chiediCosaTrovare() {
+        if (testoCompleto.isEmpty()) return
+        val campo = EditText(this)
+        campo.setSingleLine()
+        campo.hint = getString(R.string.trova_suggerimento)
+        campo.setText(ultimaRicerca)
+        campo.setSelection(campo.text.length)
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.trova)
+            .setView(campo)
+            .setPositiveButton(R.string.trova_azione) { _, _ ->
+                val cosa = campo.text.toString().trim()
+                if (cosa.isNotEmpty()) {
+                    ultimaRicerca = cosa
+                    cerca(cosa, partenzaRicerca())
+                }
+            }
+            .setNegativeButton(R.string.annulla, null)
+            .show()
+    }
+
+    private fun partenzaRicerca(): Int =
+        if (frasi.isEmpty()) 0 else frasi[fraseCorrente].inizio
+
+    private fun trovaSuccessivo() {
+        if (ultimaRicerca.isBlank()) {
+            chiediCosaTrovare()
+            return
+        }
+        cerca(ultimaRicerca, ultimaPosizioneTrovata + 1)
+    }
+
+    /** Cerca dalla frase corrente in avanti e, se serve, riparte dall'inizio. */
+    private fun cerca(cosa: String, da: Int) {
+        if (testoCompleto.isEmpty()) return
+        var posizione = testoCompleto.indexOf(cosa, da.coerceAtLeast(0), ignoreCase = true)
+        var dallInizio = false
+        if (posizione < 0) {
+            posizione = testoCompleto.indexOf(cosa, 0, ignoreCase = true)
+            dallInizio = true
+        }
+        if (posizione < 0) {
+            Toast.makeText(
+                this,
+                getString(R.string.non_trovato, cosa),
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        ultimaPosizioneTrovata = posizione
+        val indice = indiceFrasePer(posizione)
+        val stavaLeggendo = inLettura
+        fraseCorrente = indice
+        if (stavaLeggendo) {
+            avviaLettura(indice)
+        } else {
+            aggiornaVista()
+            evidenziaTrovato(posizione, posizione + cosa.length)
+        }
+        if (dallInizio) {
+            Toast.makeText(this, R.string.ricerca_dallinizio, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun evidenziaTrovato(da: Int, a: Int) {
+        if (plusAttivo || sezioneMostrata < 0) return
+        val base = sezioni[sezioneMostrata].inizio
+        val inizio = (da - base).coerceIn(0, contenuto.length)
+        val fine = (a - base).coerceIn(inizio, contenuto.length)
+        if (fine <= inizio) return
+        contenuto.removeSpan(spanTrovato)
+        contenuto.setSpan(spanTrovato, inizio, fine, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        scorriSu(inizio)
+    }
+
     // ----------------------------------------------------------------- menu
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -659,8 +760,12 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
                 chiediVelocita()
                 true
             }
-            R.id.azione_voce -> {
-                startActivity(Intent(this, VoceActivity::class.java))
+            R.id.azione_trova -> {
+                chiediCosaTrovare()
+                true
+            }
+            R.id.azione_trova_successivo -> {
+                trovaSuccessivo()
                 true
             }
             R.id.azione_sezione_precedente -> {
@@ -705,6 +810,7 @@ class KaraokeActivity : AppCompatActivity(), AscoltatoreVoce {
         private val COLORE_FRASE = 0xFFFFF7C2.toInt()
         private val COLORE_PAROLA = 0xFFFFD54F.toInt()
         private val COLORE_LETTE = 0xFFFFEB3B.toInt()
+        private val COLORE_TROVATO = 0xFFB3E5FC.toInt()
         private const val SEZIONE_MASSIMA = 30000
         private const val FRASE_MASSIMA = 2500
 

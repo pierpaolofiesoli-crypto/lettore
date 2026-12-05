@@ -28,8 +28,13 @@
         app:showAsAction="never" />
 
     <item
-        android:id="@+id/azione_voce"
-        android:title="@string/azione_voce"
+        android:id="@+id/azione_trova"
+        android:title="@string/trova"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/azione_trova_successivo"
+        android:title="@string/trova_successivo"
         app:showAsAction="never" />
 
     <item

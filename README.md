@@ -96,27 +96,23 @@ Da terminale (serve l'Android SDK installato e `ANDROID_HOME` impostata):
 ```
 L'APK finisce in `app/build/outputs/apk/debug/app-debug.apk`.
 
-### Voce: sistema o ElevenLabs
+### Voce
 
-Dal menù, "Scegli la voce":
+Si usa la sintesi vocale di Android: gratuita, senza internet, nessun dato fuori dal
+telefono. Fra le voci installate per la lingua corrente l'app cerca una voce femminile,
+preferendo quelle locali e di qualità alta, e abbassa appena l'intonazione (0,95) per un
+timbro più morbido. Se il telefono non ha voci femminili installate resta quella
+predefinita; si aggiungono dalle impostazioni Android della sintesi vocale. Il nome della
+voce in uso compare sotto il titolo della schermata karaoke.
 
-- **voce di sistema** (predefinita): la sintesi vocale di Android, gratuita e senza
-  internet;
-- **ElevenLabs**: una voce del proprio account, molto più naturale. Serve la propria
-  chiave API, che si incolla nell'app e resta solo sul telefono, mai nel codice né nel
-  repository. Il pulsante "Carica le voci del mio account" verifica la chiave ed elenca
-  le voci disponibili. Chi ha l'ID di una voce può incollarlo nel campo "ID della voce":
-  viene usato così com'è, utile per una voce condivisa che non compare nella libreria.
+### Trova e doppio tocco
 
-Con ElevenLabs si usa l'endpoint `with-timestamps`, che insieme all'audio restituisce il
-tempo di inizio di ogni carattere: è così che l'evidenza resta sincronizzata anche con
-l'audio scaricato. Mentre una frase suona, la successiva viene già richiesta, per non
-sentire la pausa della rete. La velocità si applica in riproduzione (`PlaybackParams`),
-quindi cambia subito anche a frase iniziata.
-
-Ogni frase sintetizzata consuma credito ElevenLabs in proporzione ai caratteri: qualche
-pagina costa poco, un libro intero no. Se il credito finisce o la rete manca, l'app lo
-dice e basta spegnere l'interruttore per tornare alla voce di sistema.
+- Menù → **Trova una parola**: cerca dalla frase corrente in avanti, senza distinguere
+  maiuscole, e se arriva in fondo riparte dall'inizio avvisando. La parola trovata resta
+  evidenziata in azzurro e la lettura può partire da lì. **Trova il successivo** ripete
+  la ricerca precedente.
+- **Doppio tocco su una frase**: la lettura riprende da quella frase. Basta scorrere il
+  testo fino al punto desiderato e toccare due volte.
 
 ## Firma dell'APK e aggiornamenti
 
@@ -168,10 +164,7 @@ app/src/main/java/com/davideferri/lettore/
   PdfActivity.kt     rendering delle pagine PDF in un RecyclerView
   EpubActivity.kt    lettura dei capitoli dell'ePub in WebView
   KaraokeActivity.kt lettura karaoke: frasi, evidenza, velocità, schermata blu
-  MotoreVoce.kt      due voci: sintesi di sistema e ElevenLabs con tempi per carattere
-  ElevenLabs.kt      client delle API ElevenLabs (voci e sintesi con timestamp)
-  VoceActivity.kt    scelta della voce e della chiave API
-  ImpostazioniVoce.kt preferenze della voce, nello spazio privato dell'app
+  MotoreVoce.kt      sintesi di sistema, scelta della voce femminile, coda dei brani
   Finestra.kt        scostamento dalle barre di sistema e schermo pieno
   EstrattoreTesto.kt testo da PDF ed ePub, tabelle comprese
   ArchivioEpub.kt    estrazione e struttura dell'ePub (container.xml, OPF, spine)
